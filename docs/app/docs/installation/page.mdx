@@ -4,18 +4,39 @@ sidebarTitle: Installation
 
 # Installation
 
-Huf is a Frappe application. This guide covers installing it on your Frappe site, whether you're using Frappe Bench (self-hosted/local) or Frappe Cloud (managed hosting).
+Huf is a Frappe application, currently in public beta (`v1.0.0-beta.12`). You install it on a Frappe site that you run yourself. This guide covers a local evaluation with Docker and installing on an existing Frappe Bench.
 
 ## Prerequisites
 
-Before installing, you need a working Frappe site. If you're new to Frappe or don't have a site yet, visit the [Frappe Framework documentation](https://frappeframework.com/docs/user/en/installation) to get started with Frappe first.
+The tested stack is **Frappe v16** (`version-16` branch), which requires **Python 3.14**. Huf's own package metadata declares a minimum of Python 3.10, but a Frappe v16 bench needs Python 3.14.
 
 You should have:
-- A Frappe site (Bench or Cloud)
-- Terminal/console access to your site
-- Python 3.8+ (usually already installed with Frappe)
+- A working Frappe v16 bench and site (see the [Frappe Framework documentation](https://frappeframework.com/docs/user/en/installation) if you need one)
+- Terminal access to the server running the bench
+- MariaDB and Redis, as required by Frappe
 
-**New to Frappe Bench?** Bench is the command-line tool for managing Frappe apps and sites. Think of it as a package manager for Frappe—it handles installation, updates, and management of multiple apps.
+**New to Frappe Bench?** Bench is the command-line tool for managing Frappe apps and sites. Think of it as a package manager for Frappe: it handles installation, updates, and management of multiple apps.
+
+## License
+
+Huf is open source under the GNU Affero General Public License v3.0 (AGPL-3.0). See the `LICENSE` file in the repository.
+
+## Try it with Docker
+
+The Huf repository ships a Docker development environment in `docker/` for local evaluation. It is not a production deployment: its setup script (`docker/init.sh`) clones the `develop` branch of Huf and does not pin the Frappe version, so it can differ from the tagged beta release.
+
+```bash
+git clone https://github.com/tridz-dev/huf.git
+cd huf/docker
+docker compose up
+```
+
+The first start is a one-time setup and takes 5 to 8 minutes. When it finishes, open `http://localhost:8000` and log in with the defaults set in `docker/init.sh`:
+
+- **User:** `Administrator`
+- **Password:** `huf_dev_admin`
+
+The site name defaults to `huf.localhost`. These are development defaults. `init.sh` reads `ADMIN_PW`, `SITE_NAME`, `DB_ROOT_PW` and `HUF_BRANCH`; add the ones you want to change to the `environment` list of the `frappe` service in `docker/docker-compose.yml`. Do not use the defaults on a server reachable from the internet.
 
 ## Installation on Frappe Bench
 
@@ -31,13 +52,13 @@ Replace `/path/to/your/frappe-bench` with your actual Bench path (e.g., `~/frapp
 
 ### 2. Get the App
 
-Download Huf from GitHub:
+Download Huf from GitHub over HTTPS and pin it to the release tag so you get a known version:
 
 ```bash
-bench get-app https://github.com/tridz-dev/huf.git
+bench get-app https://github.com/tridz-dev/huf.git --branch v1.0.0-beta.12
 ```
 
-This clones Huf into your `apps/` directory.
+This clones Huf into your `apps/` directory and installs its Python requirements, including LiteLLM.
 
 ### 3. Install on Your Site
 
@@ -47,91 +68,26 @@ Install Huf on your site (replace `sitename` with your actual site name):
 bench --site sitename install-app huf
 ```
 
-### 4. Setup Dependencies
-
-Huf requires LiteLLM and other Python packages. Install them:
-
-```bash
-bench setup requirements
-```
-
-### 5. Restart
+### 4. Restart
 
 ```bash
 bench restart
 ```
 
-### 6. Verify
+### 5. Verify
 
-Log in to your Frappe site. Click the **App Switcher** (grid icon in the top-right) and look for **Huf** or **AgentFlo**. Click it to enter the Huf workspace.
+Log in to your Frappe site. Click the **App Switcher** (grid icon in the top-right) and look for **Huf**. Click it to enter the Huf workspace. The end-user chat frontend is served at `/huf` on your site.
 
-## Installation on Frappe Cloud
+## Frappe Cloud
 
-Frappe Cloud is managed Frappe hosting. You can install Huf using the web interface or via console commands.
-
-### Method 1: Using the Web Interface (Recommended)
-
-Frappe Cloud provides a user-friendly interface for adding apps to your site.
-
-#### 1. Access Marketplace
-
-Log in to [frappecloud.com](https://frappecloud.com), navigate to your site, and open the **Marketplace** or **Apps** section. Click **Add Marketplace App** to open the app installation interface.
-
-![Add Marketplace App interface showing available apps](/images/add-marketplace-app.png)
-
-The marketplace shows available apps you can install. You can search for apps or add them directly from GitHub.
-
-#### 2. Add from GitHub
-
-Click the **Add from GitHub** button (highlighted in the top-right corner of the marketplace interface).
-
-![Add app from GitHub modal](/images/add-from-github.png)
-
-In the modal that appears:
-
-1. Select the **"Public GitHub App"** tab (if not already selected)
-2. Enter the GitHub URL: `https://github.com/tridz-dev/huf`
-3. Select the branch you want to install
-4. The system will automatically detect the app as "Huf (huf)"
-5. Click **Add App** to begin installation
-
-The app will be automatically installed and configured on your site.
-
-#### 3. Verify
-
-After installation completes, refresh your site, open the **App Switcher**, and click **Huf** or **AgentFlo**.
-
-### Method 2: Using Console Commands
-
-Alternatively, you can install Huf using console commands:
-
-#### 1. Access Console
-
-Log in to [frappecloud.com](https://frappecloud.com), go to your site, and open the **Console** (terminal icon).
-
-#### 2. Install
-
-Run these commands in the console:
-
-```bash
-bench get-app https://github.com/tridz-dev/huf.git
-bench --site $CI_COMMIT_REF_NAME install-app huf
-bench setup requirements
-bench restart
-```
-
-> `$CI_COMMIT_REF_NAME` is auto-set to your site name on Frappe Cloud.
-
-#### 3. Verify
-
-Refresh your site, open the **App Switcher**, and click **Huf**.
+This documentation does not cover Frappe Cloud. Huf has not been tested as a Frappe Cloud marketplace or hosted app, so use a bench you control.
 
 ## Verify Installation
 
 After installation, verify Huf is working:
 
 <Checklist items={[
-  '**App Switcher** shows "Huf" or "AgentFlo"',
+  '**App Switcher** shows "Huf"',
   "You can open **AI Provider** from the Huf workspace",
   "No error messages in the console"
 ]} />
@@ -149,15 +105,15 @@ After installation, verify Huf is working:
 - Try `bench update` first to ensure Bench is current
 
 **Dependencies not installing**
-- Verify Python 3.8+ with `python3 --version`
+- Verify the Python version your bench uses with `./env/bin/python --version` (Frappe v16 needs 3.14)
 - Ensure pip is available
-- For dev environments, try `bench setup requirements --dev`
+- Re-run `bench setup requirements`, or add `--dev` for development environments
 
 **LiteLLM errors**
 - Huf requires LiteLLM for AI providers
 - Run `bench setup requirements` again
 - Restart with `bench restart`
-- Check logs: `bench --site sitename console` then `import litellm`
+- Check it imports: `bench --site sitename console` then `import litellm`
 
 ## What's Next?
 

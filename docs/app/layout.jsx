@@ -35,7 +35,7 @@ const navbar = (
 
 const footer = (
   <Footer>
-    AGPL {new Date().getFullYear()} ©{' '}
+    AGPL-3.0 {new Date().getFullYear()} ©{' '}
     <a href="https://tridz.com" target="_blank" rel="noreferrer">
       Tridz Technologies Ltd
     </a>

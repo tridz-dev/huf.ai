@@ -4,32 +4,24 @@ This directory contains the Nextra-based documentation for Huf.
 
 ## Development
 
-To run the documentation locally:
+To run the documentation locally (Node.js 20 or later, Yarn):
 
 ```bash
-cd agentflo/docs
-npm install
-npm run dev
+cd docs
+yarn install
+yarn dev
 ```
 
 The documentation will be available at `http://localhost:3000`.
 
 ## Building
 
-The documentation is automatically built during `bench migrate` or `bench build` via the root `package.json` build script.
-
-To build manually:
-
 ```bash
-# From agentflo root
-yarn build-docs
-
-# Or from docs directory
-cd agentflo/docs
-npm run build
+cd docs
+yarn build
 ```
 
-The build output is placed in `agentflo/public/docs/` and the entry HTML is copied to `agentflo/www/docs.html`.
+`yarn build` runs `next build` (a static export to `docs/out/`) and then indexes the output with Pagefind. The GitHub Pages workflow in `.github/workflows/pages.yml` runs `yarn build:pages` and publishes `docs/out/`.
 
 ## Structure
 
@@ -38,10 +30,10 @@ The build output is placed in `agentflo/public/docs/` and the entry HTML is copi
   - `docs/` - Documentation pages
     - `installation/` - Installation guide
     - `quick-start/` - Quick start guide
-    - `agents/` - Agents documentation
-    - `tools/` - Tools documentation
-    - `conversations/` - Conversations documentation
-    - `monitoring/` - Monitoring documentation
+    - `concepts/` - Agents, tools, triggers, conversations, providers and interfaces
+    - `guides/` - Creating, running, managing and monitoring agents
+    - `tools/` - Built-in tools, custom tools and publishing tools
+    - `use-cases/` and `examples/` - Example agents
     - `development/` - Development guide
 - `theme.config.jsx` - Nextra theme configuration
 - `next.config.js` - Next.js configuration

@@ -27,6 +27,6 @@ export default {
     next: true
   },
   footer: {
-    text: `AGPL ${new Date().getFullYear()} © Tridz Technologies Ltd.`
+    text: `AGPL-3.0 ${new Date().getFullYear()} © Tridz Technologies Ltd.`
   }
 }

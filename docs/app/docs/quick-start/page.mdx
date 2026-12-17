@@ -22,10 +22,10 @@ Providers connect Huf to AI services. You'll need an API key from one:
 **1. Get an API Key**
 
 Pick an AI provider and get your API key:
-- [OpenAI](https://platform.openai.com/api-keys) - GPT-4, GPT-3.5
+- [OpenAI](https://platform.openai.com/api-keys) - GPT models
 - [Anthropic](https://console.anthropic.com) - Claude models
 - [Google](https://makersuite.google.com/app/apikey) - Gemini models
-- [OpenRouter](https://openrouter.ai/keys) - Access to 500+ models
+- [OpenRouter](https://openrouter.ai/keys) - Many models behind one API key
 
 **2. Add Provider in Huf**
 
@@ -33,10 +33,11 @@ Navigate to: **Desk → Huf → AI Provider**
 
 Click **New** and fill in:
 - **Provider Name**: `OpenAI` (or your chosen provider)
+- **Provider Brand**: Select the matching brand (required). Huf lists 37 named brands plus `other` for custom endpoints
 - **API Key**: Paste your key here
 - Click **Save**
 
-> Your API key is encrypted and stored securely in Frappe.
+> Your API key is stored in a Frappe Password field, which Frappe encrypts at rest.
 
 ## Step 2: Add an AI Model
 
@@ -45,11 +46,11 @@ Models are the "brains" behind your agent. Let's add one.
 Navigate to: **Desk → Huf → AI Model**
 
 Click **New** and fill in:
-- **Model Name**: `gpt-4-turbo` (or `claude-3-opus`, `gemini-pro`, etc.)
+- **Model Name**: a model identifier from your provider (for example one listed in the provider's model documentation)
 - **Provider**: Select the provider you just created
 - Click **Save**
 
-> Use friendly names like `gpt-4-turbo`. Huf automatically formats them correctly for the provider.
+> Enter the model name as your provider documents it. Huf adds the LiteLLM provider prefix from the provider brand when the name has none.
 
 ## Step 3: Create Your Agent
 
@@ -111,7 +112,7 @@ Go back to your agent: **Desk → Huf → Agent → Customer Support Assistant**
 
 Scroll to the **Agent Tool** table:
 - Click **Add Row**
-- **Tool Function**: Select `get_customer`
+- **Tool**: Select `get_customer`
 - **Save** the agent
 
 Your agent now has the power to look up customer information!
@@ -143,7 +144,7 @@ You should see:
 - The agent uses the `get_customer` tool to fetch data
 - The agent presents information clearly
 
-> **Behind the scenes**: Check **Agent Run** in the sidebar to see detailed logs of what happened—tokens used, tools called, costs, and more.
+> **Behind the scenes**: Check **Agent Run** in the sidebar to see detailed logs of what happened—tokens used, tools called, cost where pricing for the model is known, and more.
 
 ## You Did It!
 
@@ -176,7 +177,7 @@ You now have a working AI agent that can:
 **Agent not responding?**
 - Verify API key has credits
 - Check **Agent Run** for error messages
-- Ensure model name matches your provider
+- Ensure the model name matches your provider's documented identifier
 
 **Tool not working?**
 - Check you have permissions for the DocType
