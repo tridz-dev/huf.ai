@@ -18,123 +18,80 @@ This guide is for developers who want to extend Huf's functionality, create cust
 
 ## Project Structure
 
-Huf follows standard Frappe application structure:
+Huf follows standard Frappe application structure. The main locations:
 
 ```
-huf/
-├── huf/                    # Main Python module
-│   ├── doctype/                 # DocType definitions
-│   │   ├── agent/
-│   │   ├── ai_provider/
-│   │   ├── ai_model/
-│   │   └── agent_tool_function/
-│   └── ai/                      # Core AI integration
-│       ├── agent_integration.py
-│       ├── conversation_manager.py
-│       ├── tool_discovery.py    # @agent_tool decorator
-│       └── providers/
-│           └── litellm.py
-├── hooks.py
-├── install.py
-└── www/                         # Web assets
+huf/                             # repository root
+├── huf/                         # Python app package
+│   ├── hooks.py                 # Frappe hooks, including the huf_* extension hooks
+│   ├── install.py               # install and migrate setup
+│   ├── huf/doctype/             # DocType definitions (Agent, AI Provider, ...)
+│   └── ai/
+│       ├── agent/integration.py # run_agent_sync and the agent run pipeline
+│       ├── providers/litellm.py # LiteLLM integration and model normalization
+│       ├── tools/               # tool registry, built-in and integration tools
+│       ├── knowledge/           # knowledge sources, backends, ingestion, retrieval
+│       ├── flow/                # flow engine
+│       └── channels/            # gateways and channels
+├── frontend/                    # React frontend served at /huf
+├── docker/                      # Docker development environment
+└── pyproject.toml               # Python package metadata (requires Python >= 3.10)
 ```
 
 ## Extension Points
 
 ### 1. Publishing Tools from Your App
 
-The easiest way to extend Huf is by publishing tools from your Frappe app.
-
-**Use the `@agent_tool` decorator:**
-
-```python
-from huf.ai.tool_discovery import agent_tool
-
-@agent_tool
-def my_custom_tool(param1: str, param2: int) -> dict:
-    """
-    Description of what this tool does.
-    
-    Args:
-        param1: Description of param1
-        param2: Description of param2
-        
-    Returns:
-        dict: Result data
-    """
-    # Your implementation
-    return {"result": "data"}
-```
-
-**See:** [Publishing Tools](/docs/tools/publishing) for complete guide.
-
-### 2. Custom Tool Functions
-
-Create tools manually via Agent Tool Function DocType:
-
-1. Write Python function in your app
-2. Create Agent Tool Function record
-3. Link function via Function Path
-4. Assign to agents
-
-**See:** [Creating Custom Tools](/docs/tools/custom) for details.
-
-### 3. Frappe Hooks
-
-Extend Huf using Frappe's hook system:
-
-**In your app's `hooks.py`:**
-
-```python
-# Before agent runs
-agent_before_run = "my_app.hooks.validate_agent_config"
-
-# After agent runs
-agent_after_run = "my_app.hooks.log_custom_metrics"
-
-# Custom tool execution
-agent_tool_call = "my_app.hooks.handle_custom_tool"
-```
-
-**Example hook implementation:**
+The easiest way to extend Huf is to publish tools from your Frappe app. Declare them in the `huf_tools` hook in your app's `hooks.py`:
 
 ```python
 # my_app/hooks.py
-def validate_agent_config(agent, prompt, context):
-    """Validate agent configuration before run."""
-    if agent.name == "Critical Agent":
-        # Add custom validation
-        if not agent.custom_field:
-            frappe.throw("Custom field required for critical agents")
+huf_tools = [
+    "my_app.agent_tools.MY_APP_TOOLS",
+]
 ```
+
+Each entry is a tool dictionary (`tool_name`, `description`, `function_path`, `category`, `parameters`) or a dotted path to a dictionary or list of dictionaries. Huf syncs them into Agent Tool Function records of type App Provided on `bench migrate`.
+
+**See:** [Publishing Tools](/docs/tools/publishing) for the complete guide.
+
+### 2. Custom Tool Functions
+
+Create tools manually via the Agent Tool Function DocType:
+
+1. Write a Python function in your app
+2. Create an Agent Tool Function record with **Types** set to Custom Function
+3. Link the function via **Function Path**
+4. Assign the tool to agents
+
+**See:** [Creating Custom Tools](/docs/tools/custom) for details.
+
+### 3. Huf Hooks
+
+Beyond tools, `hooks.py` in `huf` declares these extension hooks, which other apps can also set:
+
+| Hook | Purpose |
+|---|---|
+| `huf_tools` | Tool declarations, synced into Agent Tool Function records |
+| `huf_skills` | App-provided skills (`skill_name` and `function_path` to a SKILL.md manifest) |
+| `huf_knowledge_backends` | Extra knowledge backends, as `{key: dotted path}` to a `KnowledgeBackend` subclass |
+| `huf_knowledge_rerankers`, `huf_knowledge_pipeline_stages`, `huf_knowledge_chunkers` | Extra rerankers, pipeline stages and chunkers, as `{key: dotted path}` |
+| `huf_voice_engines` | Extra voice engines, as `{engine_key: dotted path}` |
+| `huf_pre_send_hooks` | Extra pre-send guard steps for outbound channel messages |
+
+Built-in keys cannot be overridden by a hook. The Redis knowledge backend is itself registered this way:
+
+```python
+huf_knowledge_backends = {
+    "redis": "huf.ai.knowledge.backends.redis_backend.RedisBackend",
+}
+```
+
+Check `huf/hooks.py` and the module that reads each hook for the exact contract before relying on one.
 
 ### 4. Custom Providers
 
-While Huf uses LiteLLM for most providers, you can add custom provider implementations:
-
-**Create provider module:**
-
-```python
-# huf/ai/providers/custom.py
-async def run(agent, enhanced_prompt, provider, model, context=None):
-    """Custom provider implementation."""
-    # Your custom logic
-    response = await your_custom_api_call(enhanced_prompt)
-    return {
-        "response": response.text,
-        "tokens": response.tokens_used,
-        "cost": response.cost
-    }
-```
-
-**Register in routing:**
-
-```python
-# huf/ai/run.py
-if provider.name == "Custom Provider":
-    from huf.ai.providers import custom
-    return await custom.run(...)
-```
+Huf routes model calls through LiteLLM. To use a service that is not one of the 37 named provider brands, create an AI Provider with **Provider Brand** set to Other / Custom and fill in its **API Base URL**. See [Providers & Models](/docs/concepts/providers-models).
 
 ### 5. DocType Customizations
 
@@ -143,7 +100,6 @@ Extend Huf DocTypes using Frappe's customization system:
 **Add custom fields:**
 - Navigate to Customize Form
 - Add fields to Agent, AI Provider, etc.
-- Use in hooks and scripts
 
 **Add custom scripts:**
 - Client scripts for UI behavior
@@ -152,27 +108,21 @@ Extend Huf DocTypes using Frappe's customization system:
 
 ### 6. API Extensions
 
-Create custom API endpoints that use Huf:
+Call Huf from your own endpoints. The main entry point is `run_agent_sync` in `huf.ai.agent.integration`:
 
 ```python
 # my_app/api/agent_extensions.py
 import frappe
-from huf.ai.agent_integration import AgentManager
+from huf.ai.agent.integration import run_agent_sync
 
 @frappe.whitelist()
-def custom_agent_workflow(data):
-    """Custom workflow using Huf agents."""
-    # Get agent
-    manager = AgentManager("My Agent")
-    
-    # Run agent
-    result = manager.run_sync(data["prompt"])
-    
-    # Custom processing
-    processed = your_custom_logic(result)
-    
-    return processed
+def custom_agent_workflow(prompt):
+    """Custom workflow using a Huf agent."""
+    result = run_agent_sync(agent_name="My Agent", prompt=prompt, now=True)
+    return result.get("response")
 ```
+
+By default `run_agent_sync` is queue-first: unless you pass `now` or the agent has **Run immediately** set, it queues the run and returns `queued: true` with an `agent_run_id`, and you read the result later with `get_agent_run_status`. The `api-docs` folder in the Huf repository holds a Bruno collection with example HTTP requests.
 
 ## Development Setup
 
@@ -185,11 +135,12 @@ cd huf
 
 ### 2. Install in Bench
 
+Use a Frappe v16 bench (Python 3.14):
+
 ```bash
 cd /path/to/your/bench
 bench get-app huf /path/to/huf
 bench --site your-site install-app huf
-bench setup requirements
 ```
 
 ### 3. Development Mode
@@ -208,97 +159,67 @@ bench --site your-site clear-cache
 ### 4. Testing
 
 ```bash
-# Run tests (if available)
+# Run the Huf backend tests
 bench --site your-site run-tests --app huf
 
 # Test in console
 bench --site your-site console
 ```
 
+The repository's `CONTRIBUTING.md` lists the exact test, frontend and pre-commit commands used in CI.
+
 ## Core Components
 
-### Agent Integration (`agent_integration.py`)
+### Agent Integration (`huf/ai/agent/integration.py`)
 
-**`AgentManager` class:**
-- Prepares agents for execution
-- Manages conversation context
-- Handles tool serialization
-- Routes to providers
+- `run_agent_sync`: whitelisted entry point that checks access, resolves the model, creates the run and either queues it or runs it in the request
+- `get_agent_run_status`: polling endpoint for queued runs
+- `AgentManager`: prepares an agent for execution
 
-**Key methods:**
-- `prepare_agent()`: Load agent configuration
-- `run_sync()`: Execute agent synchronously
-- `get_conversation()`: Retrieve conversation history
+### Conversation Manager (`huf/ai/conversation_manager.py`)
 
-### Conversation Manager (`conversation_manager.py`)
+Handles conversation persistence, message history, session management and context building.
 
-**Handles:**
-- Conversation persistence
-- Message history
-- Session management
-- Context building
+### Tool Registry (`huf/ai/tools/registry.py`)
 
-**Key methods:**
-- `get_or_create_conversation()`: Get conversation session
-- `add_message()`: Add message to conversation
-- `get_history()`: Retrieve conversation history
+- `sync_discovered_tools`: reads the `huf_tools` hook for the installed apps and syncs Agent Tool Function records
+- `sync_app_tools`: syncs a single app
+- A permission-aware registry that checks roles and capabilities before a tool is exposed to a run
 
-### Tool Discovery (`tool_discovery.py`)
+### Provider System (`huf/ai/providers/litellm.py`)
 
-**`@agent_tool` decorator:**
-- Scans apps for decorated functions
-- Creates Agent Tool Function records
-- Syncs on app install/migrate
-
-**Key functions:**
-- `agent_tool()`: Decorator function
-- `discover_tools()`: Scan and register tools
-- `sync_tools()`: Update tool records
-
-### Provider System (`providers/litellm.py`)
-
-**LiteLLM integration:**
-- Unified interface to 100+ providers
-- Automatic retry logic
-- Cost tracking
-- Model normalization
-
-**Why LiteLLM:**
-- Supports 100+ providers
-- Built-in error handling
-- Cost calculation
-- Model name normalization
+- LiteLLM integration
+- Retry of transient network errors
+- Cost tracking and model name normalization
 
 ## Architecture Decisions
 
 ### Why Frappe DocTypes?
 
-**Benefits:**
 - Built-in CRUD operations
 - Permission system integration
-- Audit trails automatically
+- Document history where a DocType enables change tracking
 - Standard UI components
 - Database abstraction
 
 ### Why LiteLLM?
 
-**Benefits:**
-- Unified API for all providers
-- Automatic retry and error handling
-- Built-in cost tracking
+- One API across many providers
+- Retry of transient errors
+- Token and cost data
 - Model name normalization
-- Active maintenance
 
 ### Tool System Design
 
-**Principles:**
-- **Flexible:** Support multiple tool types
-- **Extensible:** Easy to add custom tools
-- **Secure:** Respects Frappe permissions
-- **Trackable:** All calls logged
-- **Discoverable:** Auto-discovery via decorator
+- **Flexible:** many tool types
+- **Extensible:** custom functions and app-provided tools
+- **Permission-aware:** roles and capabilities are checked for tools
+- **Trackable:** tool calls are recorded as Agent Tool Call rows
+- **Discoverable:** apps declare tools through the `huf_tools` hook
 
 ## Contributing
+
+See `CONTRIBUTING.md` in the Huf repository for tests, where new files belong, and how commits are written.
 
 ### Reporting Issues
 
@@ -310,118 +231,13 @@ bench --site your-site console
 
 ### Pull Requests
 
-**Process:**
 1. Fork the repository
-2. Create feature branch (`git checkout -b feature/amazing-feature`)
+2. Create a feature branch
 3. Make your changes
 4. Commit with clear messages
-5. Push to your fork
-6. Open Pull Request
+5. Push to your fork and open a Pull Request
 
-**PR Requirements:**
-- Clear description of changes
-- Reference related issues
-- Update documentation if needed
-- Follow code style guidelines
-- Ensure tests pass (if applicable)
-
-### Code Style
-
-**Python:**
-- Follow PEP 8
-- Use type hints where appropriate
-- Write docstrings for functions/classes
-- Keep functions focused and small
-
-**JavaScript:**
-- Follow Frappe conventions
-- Use ES6+ features
-- Comment complex logic
-- Follow existing patterns
-
-**DocStrings:**
-```python
-def function_name(param1: str, param2: int) -> dict:
-    """
-    Brief description of function.
-    
-    Args:
-        param1: Description of param1
-        param2: Description of param2
-        
-    Returns:
-        dict: Description of return value
-        
-    Raises:
-        ValueError: When param1 is invalid
-    """
-    pass
-```
-
-### Testing
-
-**Before submitting:**
-- Test your changes thoroughly
-- Test edge cases
-- Verify error handling
-- Check performance impact
-- Test with different models/providers
-
-## Common Extension Patterns
-
-### Pattern 1: Custom Validation
-
-**Use case:** Validate agent configuration before runs
-
-```python
-# hooks.py
-agent_before_run = "my_app.hooks.validate_agent"
-
-# hooks.py implementation
-def validate_agent(agent, prompt, context):
-    if agent.custom_field == "restricted":
-        # Check permissions
-        if not frappe.has_permission("Custom DocType", "read"):
-            frappe.throw("Permission denied")
-```
-
-### Pattern 2: Custom Metrics
-
-**Use case:** Track custom metrics for agent runs
-
-```python
-# hooks.py
-agent_after_run = "my_app.hooks.track_metrics"
-
-def track_metrics(agent, run_result, context):
-    frappe.get_doc({
-        "doctype": "Custom Metric",
-        "agent": agent.name,
-        "tokens": run_result.get("tokens_used", 0),
-        "cost": run_result.get("cost", 0),
-        "success": run_result.get("status") == "success"
-    }).insert()
-```
-
-### Pattern 3: Tool Wrapper
-
-**Use case:** Add logging or validation to tool calls
-
-```python
-# hooks.py
-agent_tool_call = "my_app.hooks.wrap_tool_call"
-
-def wrap_tool_call(tool_name, params, context):
-    # Log tool call
-    frappe.logger().info(f"Tool called: {tool_name}")
-    
-    # Add custom validation
-    if tool_name == "sensitive_tool":
-        validate_sensitive_access()
-    
-    # Continue with normal execution
-    return None  # Return None to proceed normally
-```
+Describe the change, reference related issues, update documentation if needed, and make sure tests pass.
 
 ## Resources
 
@@ -455,7 +271,7 @@ def wrap_tool_call(tool_name, params, context):
 
 1. **Explore the codebase:** Understand structure and patterns
 2. **Read Frappe docs:** Ensure you understand Frappe development
-3. **Create a custom tool:** Start with `@agent_tool` decorator
+3. **Create a custom tool:** Declare it in the `huf_tools` hook
 4. **Extend functionality:** Use hooks for custom behavior
 5. **Contribute:** Submit improvements and fixes
 

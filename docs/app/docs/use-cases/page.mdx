@@ -46,7 +46,7 @@ Automate common support workflows so your team can focus on complex, high-touch 
 
   <TabPanel value="config">
     <ConfigPanel title="Agent Configuration">
-      <ConfigField label="Tools Required" value="Get Document (Customer, Support Ticket) · Get List (Support Ticket with filters) · Create Document (Support Ticket) · Update Document (Support Ticket) · HTTP Request (for Slack/Email notifications)" />
+      <ConfigField label="Tools Required" value="Get Document (Customer, Support Ticket) · Get List (Support Ticket with filters) · Create Document (Support Ticket) · Update Document (Support Ticket) · GET/POST HTTP tool (for Slack/Email notifications)" />
       <AgentPrompt title="Customer Support Assistant">
         You are a customer support assistant. Your role is to:
         1. Answer common questions about products, orders, and policies
@@ -185,7 +185,7 @@ Use agents to transform raw data into structured reports and synchronized record
 
   <TabPanel value="config">
     <ConfigPanel title="Agent Configuration">
-      <ConfigField label="Tools Required" value="Get List (for data retrieval) · Get Document (for details) · Create Document (for reports) · Custom Tools (for calculations) · HTTP Request (for external data)" />
+      <ConfigField label="Tools Required" value="Get List (for data retrieval) · Get Document (for details) · Create Document (for reports) · Custom Tools (for calculations) · GET/POST HTTP tool (for external data)" />
       <AgentPrompt title="Sales Report Generator">
         Generate daily sales reports by:
         1. Retrieving all sales invoices from today
@@ -202,7 +202,7 @@ Use agents to transform raw data into structured reports and synchronized record
         - Regional breakdown
         - Trends and insights
       </AgentPrompt>
-      <div className="huf-trigger-badge">Scheduled (Daily at 9 AM)</div>
+      <div className="huf-trigger-badge">Scheduled (Daily)</div>
     </ConfigPanel>
   </TabPanel>
 
@@ -259,7 +259,7 @@ Send contextual, multi-channel alerts whenever important document events occur.
 
   <TabPanel value="config">
     <ConfigPanel title="Agent Configuration">
-      <ConfigField label="Tools Required" value="Get Document (for context) · Get List (for related records) · HTTP Request (for Slack/Email/SMS) · Custom Tools (for notification logic)" />
+      <ConfigField label="Tools Required" value="Get Document (for context) · Get List (for related records) · GET/POST HTTP tool (for Slack/Email/SMS) · Custom Tools (for notification logic)" />
       <AgentPrompt title="High-Priority Ticket Alert">
         When a high-priority support ticket is created:
         1. Retrieve ticket details
@@ -408,7 +408,7 @@ Let users request reports in plain language and have the agent build and format 
 
   <TabPanel value="config">
     <ConfigPanel title="Agent Configuration">
-      <ConfigField label="Tools Required" value="Get List (with dynamic filters) · Get Document (for details) · Custom Tools (for report formatting) · HTTP Request (for exporting to Excel/PDF)" />
+      <ConfigField label="Tools Required" value="Get List (with dynamic filters) · Get Document (for details) · Custom Tools (for report formatting) · GET/POST HTTP tool (for exporting to Excel/PDF)" />
       <AgentPrompt title="Report Generator Agent">
         You are a report generation assistant. Users ask for reports in
         natural language, and you create them.

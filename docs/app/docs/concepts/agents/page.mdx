@@ -13,7 +13,7 @@ import { Callout } from 'nextra/components'
 An agent in Huf is built from four core components:
 
 1. **Instructions** - The "personality" and role definition (system prompt)
-2. **AI Model** - The "brain" (GPT-4, Claude, Gemini, etc.)
+2. **AI Model** - The "brain" (a model from OpenAI, Anthropic, Google or another configured provider)
 3. **Tools** - The "capabilities" (what it can do with your data)
 4. **Settings** - Fine-tuning parameters (temperature, top_p)
 
@@ -53,18 +53,10 @@ explain why and suggest alternatives.
 
 ### AI Model
 
-The model determines the agent's intelligence and capabilities:
-
-| Model Type | Best For | Cost | Speed |
-|------------|----------|------|-------|
-| **GPT-4 Turbo** | Complex reasoning, detailed responses | $$$ | Medium |
-| **GPT-3.5 Turbo** | Quick tasks, simple interactions | $ | Fast |
-| **Claude 3 Opus** | Long context, nuanced understanding | $$$ | Medium |
-| **Claude 3 Sonnet** | Balanced performance and cost | $$ | Fast |
-| **Gemini Pro** | Multimodal, Google ecosystem | $$ | Fast |
+The model determines the agent's intelligence and capabilities. Pick a model from one of your configured AI Providers. Larger models cost more and are slower but reason better; smaller models suit simple, high-volume tasks. See [Providers & Models](/docs/concepts/providers-models) for how to choose.
 
 <Callout type="info">
-  Start with a cheaper model (GPT-3.5, Gemini) for testing, then upgrade to more powerful models (GPT-4, Claude Opus) for production if needed.
+  Start with a smaller, cheaper model for testing, then move to a larger model for production if the results need it.
 </Callout>
 
 ### Tools
@@ -78,12 +70,13 @@ Tools give agents the ability to interact with Frappe. Without tools, agents can
 - **Delete Document** - Remove documents
 - **Get List** - Query documents with filters and sorting
 - **Run Agent** - Chain to another agent
-- **HTTP Request** - Call external APIs
+- **GET / POST** - Call external HTTP endpoints
+- **Get Value, Set Value, Send Email, Get Report Result, Attach File to Document** and more (the **Types** field on Agent Tool Function offers 34 tool types)
 
 **Custom Tools:**
 - Link to your own Python functions
 - Define parameters and return types
-- Automatically discovered if decorated with `@agent_tool`
+- Apps can declare tools in the `huf_tools` hook, which Huf syncs on install and migrate
 
 Learn more in [Tools](/docs/concepts/tools).
 
@@ -111,21 +104,9 @@ Fine-tune agent behavior with these parameters:
 
 ## Agent States
 
-Agents have a lifecycle:
+An agent is either enabled or **Disabled** (a checkbox on the Agent form). A disabled agent does not run, and a call to it fails with a validation error.
 
-<div className="huf-state-row">
-  {["Draft", "Active", "Running", "Completed"].map((s, i, arr) => (
-    <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-      <span className="huf-state-pill">{s}</span>
-      {i < arr.length - 1 && <span className="huf-state-arrow">→</span>}
-    </span>
-  ))}
-</div>
-
-- **Draft**: Being configured, not ready for use
-- **Active**: Ready to run (manually, scheduled, or triggered)
-- **Running**: Currently processing a request
-- **Completed**: Finished execution (check Agent Run for results)
+Each execution of an agent creates an **Agent Run** with a status of `Queued`, `Started`, `Success` or `Failed`. Check Agent Run for the result.
 
 ## Types of Agents
 
@@ -162,8 +143,8 @@ Agents have a lifecycle:
 - Automated notifications
 
 **Features:**
-- Cron-like scheduling
-- Can run without user input (provide prompt in trigger)
+- Interval scheduling (hourly to yearly)
+- Can run without user input (the agent's instructions are the prompt)
 - Results logged in Agent Run
 - Can be chained to other agents
 
@@ -406,7 +387,7 @@ Set up permissions via Frappe's **Role Permission Manager**.
 
 **Role**: Generate periodic reports
 
-**Trigger**: Daily at 9 AM
+**Trigger**: Daily
 
 **Tools**:
 - Get List (with date filters)
@@ -465,7 +446,7 @@ Set up permissions via Frappe's **Role Permission Manager**.
 ### High Costs
 
 **Optimize:**
-- Use cheaper models (GPT-3.5 vs GPT-4)
+- Use smaller, cheaper models for simple tasks
 - Shorten instructions (fewer input tokens)
 - Limit conversation history length
 - Reduce tool descriptions

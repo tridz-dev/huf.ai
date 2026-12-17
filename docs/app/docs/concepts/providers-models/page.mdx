@@ -15,7 +15,7 @@ Providers and models are two distinct layers you configure separately: the provi
 | Concept | What it represents | Examples |
 |---|---|---|
 | **Provider** | The AI service company | `OpenAI`, `Anthropic`, `Google` |
-| **Model** | The specific AI model offered by that provider | `GPT-4`, `Claude 3`, `Gemini Pro` |
+| **Model** | The specific AI model offered by that provider | A model identifier from the provider's documentation |
 
 Your agent needs both: a provider for authentication, and a model for intelligence.
 
@@ -25,37 +25,31 @@ Providers are the first thing you configure because they supply the authenticate
 
 ### What is a Provider?
 
-An **AI Provider** stores the credentials (API key) needed to access an AI service. Huf uses LiteLLM to provide unified access to 100+ AI providers through a single interface.
+An **AI Provider** stores the credentials (API key) needed to access an AI service. Huf uses LiteLLM to reach LLM providers through a single interface. The AI Provider record offers 37 named provider brands plus an `other` option for custom endpoints.
 
 | Field | Purpose | Example |
 |---|---|---|
-| **Provider Name** | The name of the AI service | `OpenAI`, `Anthropic`, `Google` |
+| **Provider Name** | The name of this provider record | `OpenAI`, `Anthropic`, `Team OpenAI` |
+| **Provider Brand** | Which service the record talks to (required) | `openai`, `anthropic`, `google`, `other` |
 | **API Key** | Your authentication key for that service | `sk-...` |
+| **Provider Mode** | `API`, `Local Endpoint` or `Subscription CLI` | `API` |
 
 ### Supported Providers
 
-Huf supports all providers via LiteLLM, including:
+The **Provider Brand** field offers these 37 named brands: OpenAI, Anthropic, Google, OpenRouter, xAI, Groq, Mistral, DeepSeek, Perplexity, Cohere, Hugging Face, ElevenLabs, AWS Bedrock, Azure OpenAI, Alibaba, Together AI, Meta, Ollama, LM Studio, Fireworks AI, Cerebras, DeepInfra, Google Vertex, NVIDIA, Moonshot AI, AI21, Baseten, Cloudflare Workers AI, Clarifai, Nomic, Replicate, AWS SageMaker, Stability AI, vLLM, IBM Watsonx, OpenCode Zen and Vercel AI Gateway.
 
-| Provider | Models Available | Best For |
-|----------|------------------|----------|
-| **OpenAI** | GPT-4, GPT-3.5, GPT-4 Turbo | General purpose, coding, analysis |
-| **Anthropic** | Claude 3 Opus, Sonnet, Haiku | Long context, nuanced reasoning |
-| **Google** | Gemini Pro, Gemini Ultra | Multimodal, fast responses |
-| **OpenRouter** | 500+ models from various providers | Access to many models with one API key |
-| **xAI** | Grok models | Real-time information, conversational |
-| **Mistral** | Mistral Large, Medium, Small | European option, multilingual |
-| **Cohere** | Command, Embed | Enterprise, embeddings |
-| **Together AI** | Open-source models | Cost-effective, customizable |
+Choose **Other / Custom** for an endpoint that is not in the list (for example an OpenAI-compatible server), and set its **API Base URL**. Anything LiteLLM can route to may work through a custom endpoint, but only the brands above are tested and listed in Huf.
 
-And 100+ more providers supported via LiteLLM.
+**Local inference:** Ollama, LM Studio and vLLM brands, or a provider in **Local Endpoint** mode, let you run a model on your own hardware so that prompt text does not go to a third-party LLM service. Embeddings, reranking and external tools are configured separately and may use other providers, so check each feature's provider settings if you need data to stay on your infrastructure.
 
 ### Adding a Provider
 
 You add providers in the Frappe Desk so Huf can authenticate with the AI service on your behalf. Navigate to **Desk → Huf → AI Provider**, click **New**, and complete the form.
 
 <ConfigPanel title="Adding a Provider">
-  <ConfigField label="Provider Name" value="Enter the AI service name. Use standard names such as OpenAI, Anthropic, Google, or OpenRouter. Names are case-insensitive and automatically routed to LiteLLM. For non-standard providers, check the LiteLLM docs." />
-  <ConfigField label="API Key" value="Paste the key from your provider account. Get keys from the provider websites (links below). Huf stores the key securely using Frappe's encrypted Password field. The key is never exposed in logs or API responses." />
+  <ConfigField label="Provider Name" value="A name for this record, such as OpenAI or Team OpenAI. You can keep several records for the same service." />
+  <ConfigField label="Provider Brand" value="Select the service this record connects to. Huf uses the brand to choose the LiteLLM route and pricing metadata." />
+  <ConfigField label="API Key" value="Paste the key from your provider account. Get keys from the provider websites (links below). Huf stores the key in Frappe's Password field, which is encrypted at rest." />
   <ConfigField label="Save" value="Save the provider record." />
 </ConfigPanel>
 
@@ -69,7 +63,7 @@ Get API keys from the provider sites below:
 | **OpenRouter** | [openrouter.ai/keys](https://openrouter.ai/keys) |
 
 <Callout type="warning">
-API keys are encrypted in the database and only decrypted when making API calls. They are never exposed to end users or in Agent Run logs.
+API keys are stored in an encrypted Frappe Password field. Treat them as secrets and restrict who can open AI Provider records.
 </Callout>
 
 ### Provider Configuration
@@ -91,83 +85,46 @@ An **AI Model** defines which specific LLM (large language model) your agent wil
 
 | Field | Purpose | Example |
 |---|---|---|
-| **Model Name** | The identifier of the model | `gpt-4-turbo`, `claude-3-opus` |
+| **Model Name** | The identifier of the model | A model id from the provider's documentation |
 | **Provider** | Link to the AI Provider this model belongs to | `OpenAI`, `Anthropic` |
 
 ### Model Name Formats
 
-Huf automatically normalizes model names to LiteLLM format, so you can use the simpler user-friendly names in most cases.
+Huf normalizes model names to LiteLLM format. If the name has no `/`, Huf prefixes it from the provider's brand. For example a Google provider routes to LiteLLM's `gemini/` prefix, xAI to `xai/`, Alibaba to `dashscope/`, and Ollama to `ollama_chat/`. OpenRouter model ids always get an `openrouter/` prefix.
 
-**User-Friendly Format** (recommended):
+**Short format** (Huf adds the prefix):
 ```
-gpt-4-turbo
-claude-3-opus
-gemini-pro
+<model-id>
 ```
 
-**LiteLLM Format** (also supported):
+**LiteLLM format** (used as written):
 ```
-openai/gpt-4-turbo
-anthropic/claude-3-opus
-google/gemini-pro
+openai/<model-id>
+anthropic/<model-id>
+gemini/<model-id>
 ```
 
-Use the user-friendly format—Huf adds the provider prefix automatically based on your provider selection.
-
-| Prefix | Maps to |
-|---|---|
-| `gemini` | `google` |
-| `grok` | `xai` |
-| Standard providers | Lowercase provider name |
+Use the identifier exactly as your provider documents it.
 
 ### Adding a Model
 
 Models are created separately from providers so you can reuse a single provider across many models. Navigate to **Desk → Huf → AI Model**, click **New**, and complete the form.
 
 <ConfigPanel title="Adding a Model">
-  <ConfigField label="Model Name" value="Enter the model identifier. Use user-friendly names such as gpt-4-turbo or claude-3-opus. Or use LiteLLM format such as openai/gpt-4-turbo, which skips normalization. Check provider docs for exact model names." />
+  <ConfigField label="Model Name" value="Enter the model identifier as your provider documents it. A name without a slash gets the provider prefix added. A LiteLLM-style name such as openai/<model-id> is used as written." />
   <ConfigField label="Provider" value="Select the provider you created earlier. The provider determines how the model name is normalized. It must match the provider that actually offers this model." />
   <ConfigField label="Save" value="Save the model record." />
 </ConfigPanel>
 
-### Popular Models Comparison
+### Choosing a Model
 
-The table below compares commonly used models so you can balance capability, speed, and cost for each agent.
+Model names, prices and context windows change often, so this page does not list them. Use these sources instead:
 
-| Model | Provider | Strength | Speed | Cost | Context Window |
-|-------|----------|----------|-------|------|----------------|
-| **gpt-4-turbo** | OpenAI | Strong reasoning, coding | Fast | $$$ | 128K tokens |
-| **gpt-3.5-turbo** | OpenAI | Quick tasks, simple | Very Fast | $ | 16K tokens |
-| **claude-3-opus** | Anthropic | Best reasoning, long context | Medium | $$$$ | 200K tokens |
-| **claude-3-sonnet** | Anthropic | Balanced performance | Fast | $$ | 200K tokens |
-| **claude-3-haiku** | Anthropic | Fast, cost-effective | Very Fast | $ | 200K tokens |
-| **gemini-pro** | Google | Multimodal, fast | Very Fast | $$ | 32K tokens |
-| **grok-beta** | xAI | Real-time info, conversational | Fast | $$$ | 8K tokens |
+- **The provider's own model documentation** (linked under Further Reading) for current names, context windows and prices.
+- **The AI Model record**, which stores **Context Window**, **Max Output Tokens**, modalities and reasoning support, and can hold custom per-million-token prices.
+- **Agent Run records**, which show the tokens and cost each run actually used.
 
-The cost symbols in the table above map to approximate per-token price ranges:
-
-| Symbol | Cost Level | Approximate Range |
-|---|---|---|
-| $ | Very affordable | < $0.001 per 1K tokens |
-| $$ | Affordable | < $0.01 per 1K tokens |
-| $$$ | Moderate | < $0.10 per 1K tokens |
-| $$$$ | Premium | > $0.10 per 1K tokens |
-
-<Callout type="info">
-Start with cheaper models (GPT-3.5, Claude Haiku, Gemini Pro) for testing and development. Upgrade to more powerful models (GPT-4, Claude Opus) for production when needed.
-</Callout>
-
-### Choosing the Right Model
-
-Match the model to the task. A smaller, faster model keeps costs low for simple work, while larger models justify their price when reasoning quality matters.
-
-| Use Case | Recommended Models | Why |
-|---|---|---|
-| **Simple tasks** (FAQ, classification, summaries) | GPT-3.5 Turbo, Claude 3 Haiku, Gemini Pro | Fast and inexpensive for straightforward outputs |
-| **Complex reasoning** (analysis, multi-step workflows) | GPT-4 Turbo, Claude 3 Opus, Claude 3 Sonnet | Stronger reasoning and instruction following |
-| **Long documents** (large context) | Claude 3 Opus, Claude 3 Sonnet, GPT-4 Turbo | Context windows from 128K to 200K tokens |
-| **Speed & cost** (high volume, simple tasks) | Claude 3 Haiku, GPT-3.5 Turbo, Gemini Pro | Low latency and per-token cost |
-| **Coding** (code generation, debugging) | GPT-4 Turbo, Claude 3 Opus, GPT-3.5 Turbo | Strong code understanding and generation |
+Match the model to the task. A smaller, faster model keeps cost low for simple work such as FAQ answers, classification and summaries. Reserve larger models for multi-step reasoning, long documents and code. Test a candidate model on a draft agent before moving an agent to it.
 
 ## How Providers and Models Work Together
 
@@ -193,10 +150,9 @@ flowchart LR
 Huf uses LiteLLM as a unified interface to all providers. This gives you several operational advantages:
 
 - **Consistent API** — the same calling code works across every supported provider, so switching models rarely requires code changes.
-- **Automatic retries** — transient failures are retried with built-in exponential backoff.
-- **Cost tracking** — LiteLLM counts tokens and calculates cost automatically for each run.
-- **Fallbacks** — you can configure backup models that take over if the primary model fails.
-- **100+ providers** — nearly every major LLM provider is available through one integration.
+- **Cost tracking** — Huf records token usage for each run and calculates cost from the provider-reported cost or a price source (LiteLLM, genai-prices, models.dev or custom prices). Runs on models with no known price have no cost value.
+- **Retries** — transient network errors are retried (two retries by default).
+- **Many providers** — 37 named provider brands are listed in Huf, and custom endpoints cover other LiteLLM-compatible services.
 
 ### Model Settings in Agents
 
@@ -219,7 +175,7 @@ Use temperature **or** top_p, not both. Temperature is more commonly used.
 
 You can (and should) add multiple providers and models. A small portfolio gives you flexibility when models are down, over budget, or simply not the right fit for a specific agent.
 
-- **Fallback options** — if one provider has an outage, you can point agents at another provider without redeploying code.
+- **Switching providers** — if one provider has an outage, you can point an agent at another provider without redeploying code.
 - **Cost optimization** — route simple tasks to cheaper models and reserve expensive models for complex work.
 - **Specialization** — pair different models with different agent types based on their strengths.
 - **Testing** — compare model performance across providers using the same prompts.
@@ -233,11 +189,9 @@ You can (and should) add multiple providers and models. A small portfolio gives 
     <ConfigField label="Google" value="for Gemini models" />
   </ConfigSection>
   <ConfigSection title="Models">
-    <ConfigField label="gpt-4-turbo (OpenAI)" value="For complex agents" />
-    <ConfigField label="gpt-3.5-turbo (OpenAI)" value="For simple agents" />
-    <ConfigField label="claude-3-opus (Anthropic)" value="For long-context agents" />
-    <ConfigField label="claude-3-haiku (Anthropic)" value="For fast, cheap agents" />
-    <ConfigField label="gemini-pro (Google)" value="For experimental agents" />
+    <ConfigField label="A larger model" value="For complex agents" />
+    <ConfigField label="A smaller, cheaper model" value="For simple, high-volume agents" />
+    <ConfigField label="A long-context model" value="For agents that read long documents" />
   </ConfigSection>
 </ConfigPanel>
 
@@ -247,13 +201,13 @@ Running agents consumes tokens, so monitoring usage and optimizing costs is part
 
 ### Tracking Usage
 
-Every agent run records token usage and cost so you can see exactly what each execution consumed. The logged values are:
+Every agent run records token usage, and cost where pricing is known, so you can see what each execution consumed. The logged values are:
 
 | Metric | What it measures |
 |---|---|
 | **Input Tokens** | Prompt + conversation history + tool definitions |
 | **Output Tokens** | Agent's response |
-| **Total Cost** | Calculated based on model pricing |
+| **Total Cost** | Calculated from model pricing when a price is known; runs on unpriced models have no cost |
 
 **View in:** Desk → Huf → Agent Run
 
@@ -261,7 +215,7 @@ Every agent run records token usage and cost so you can see exactly what each ex
 
 Use the strategies below to keep inference costs predictable without sacrificing agent quality:
 
-1. **Choose the right model for the task** — avoid GPT-4 for simple work and use Claude Haiku for high-volume, simple interactions.
+1. **Choose the right model for the task** — avoid the largest model for simple work and use a small, fast model for high-volume, simple interactions.
 2. **Manage conversation history** — cap history length to reduce tokens in context, and summarize old conversations instead of sending full history.
 3. **Optimize tool definitions** — only assign necessary tools to agents and keep tool descriptions concise but clear.
 4. **Monitor and iterate** — check Agent Run logs regularly to identify expensive runs and optimize them.
@@ -273,7 +227,7 @@ AI providers enforce rate limits on requests per minute and tokens per minute. I
 
 - **Spread out requests** — avoid running many agents simultaneously so you stay under per-minute caps.
 - **Upgrade your provider tier** — most providers offer paid tiers with higher limits.
-- **Use LiteLLM retries** — built-in exponential backoff handles transient limit errors automatically.
+- **Rely on retries only for transient errors** — Huf retries transient network errors twice by default, which does not replace staying under your provider's limits.
 - **Batch operations** — group similar requests to make fewer API calls overall.
 
 ## Troubleshooting
@@ -282,11 +236,11 @@ Most provider and model errors fall into a few common categories. Use the table 
 
 | Symptom | Likely Cause | Resolution |
 |---|---|---|
-| **"Provider not found" or "Invalid API key"** | The API key is inactive or the provider name is wrong | Verify the key is correct and active, check the provider dashboard for key status, and ensure the provider name matches LiteLLM expectations |
-| **"Model not found"** | The model name is unavailable for your tier or incorrectly formatted | Verify the model name against provider docs, confirm it is available for your tier, and try the explicit LiteLLM format such as `openai/gpt-4-turbo` |
+| **"Provider not found" or "Invalid API key"** | The API key is inactive or the provider name is wrong | Verify the key is correct and active, check the provider dashboard for key status, and ensure the Provider Brand matches the service |
+| **"Model not found"** | The model name is unavailable for your tier or incorrectly formatted | Verify the model name against provider docs, confirm it is available for your tier, and try the explicit LiteLLM format such as `openai/<model-id>` |
 | **High costs or unexpected usage** | Excessive history, frequent runs, or an oversized model | Check Agent Run logs for token counts, review conversation history length, audit which agents run frequently, and consider switching to cheaper models |
-| **Rate limit errors** | Too many concurrent or rapid requests | Wait and retry (LiteLLM retries automatically), reduce concurrent agent executions, upgrade your provider tier, and spread requests over time |
-| **Slow responses** | Large model or bloated context | Remember that some models are inherently slower (Claude Opus, GPT-4); try faster alternatives (Claude Haiku, GPT-3.5), reduce conversation history length, and simplify tool definitions |
+| **Rate limit errors** | Too many concurrent or rapid requests | Wait and retry, reduce concurrent agent executions, upgrade your provider tier, and spread requests over time |
+| **Slow responses** | Large model or bloated context | Remember that larger models are generally slower; try a smaller model, reduce conversation history length, and simplify tool definitions |
 
 ## Best Practices
 
@@ -327,7 +281,6 @@ Now that you understand Providers & Models, explore the rest of the Huf concepts
 - **[Tools](/docs/concepts/tools)** — give agents capabilities.
 - **[Agents](/docs/concepts/agents)** — configure agents with models.
 - **[Quick Start](/docs/quick-start)** — create your first agent.
-- **[Advanced Settings](/docs/advanced/settings)** — configure LiteLLM options.
 
 ## Further Reading
 

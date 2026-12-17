@@ -18,7 +18,9 @@ Built-in tools are pre-configured and ready to use. Simply create an Agent Tool 
 - Submit Document
 - Get List
 - Run Agent
-- HTTP Request
+- GET and POST (HTTP tools)
+
+These are the most commonly used types. The **Types** field on Agent Tool Function offers 34 types in total, including Cancel Document, Get Value, Set Value, Send Email, Get Report Result, Attach File to Document and Code Execution; this page documents the ones listed above.
 
 Each tool is optimized for its specific purpose and respects Frappe's permission system.
 
@@ -653,9 +655,9 @@ The other agent's response:
 
 ---
 
-## HTTP Request
+## HTTP Tools (GET and POST)
 
-**Purpose:** Call external APIs and webhooks
+**Purpose:** Call external APIs and webhooks. Huf offers two tool types for this, **GET** and **POST**. Create one tool of the type you need.
 
 **Use Cases:**
 - Send Slack notifications
@@ -666,12 +668,13 @@ The other agent's response:
 ### Configuration
 
 <ConfigPanel title="Configuration">
-  <ConfigField label="Tool Type" value="HTTP Request" />
+  <ConfigField label="Tool Type" value="GET or POST" />
+  <ConfigField label="Base URL" value="Optional. Prefixed to the URL the agent supplies." />
   <ConfigSection title="Agent-Supplied Parameters">
     <ConfigField label="url" value="The endpoint URL" />
-    <ConfigField label="method" value="HTTP method (GET, POST, PUT, DELETE)" />
     <ConfigField label="headers" value="Request headers (optional)" />
-    <ConfigField label="body" value="Request body for POST/PUT (optional)" />
+    <ConfigField label="params" value="Query parameters (GET)" />
+    <ConfigField label="data / json_data" value="Request body (POST)" />
   </ConfigSection>
 </ConfigPanel>
 
@@ -680,7 +683,7 @@ The other agent's response:
 ```
 Tool Name: send_slack_notification
 Description: Send a message to a Slack channel via webhook URL
-Types: HTTP Request
+Types: POST
 ```
 
 ### Example Usage
@@ -693,9 +696,8 @@ Types: HTTP Request
 
 <ToolCallResult call={`{
   "url": "https://hooks.slack.com/services/T00/B00/XXXX",
-  "method": "POST",
   "headers": {"Content-Type": "application/json"},
-  "body": {
+  "json_data": {
     "text": "New high-priority ticket: TICKET-123",
     "channel": "#support"
   }
@@ -704,8 +706,8 @@ Types: HTTP Request
 ### Security Considerations
 
 **Webhook URLs contain secrets:**
-- Store URLs in agent instructions (not tool)
-- Use environment variables for sensitive endpoints
+- Do not paste secret URLs or keys into agent instructions: instructions are sent to the LLM provider with every request
+- Use the tool's Base URL and HTTP Headers fields for fixed endpoints and credentials
 - Restrict agent access appropriately
 - Audit HTTP request logs
 
@@ -715,8 +717,7 @@ Types: HTTP Request
 ```json
 {
   "url": "https://hooks.slack.com/...",
-  "method": "POST",
-  "body": {"text": "Message"}
+  "json_data": {"text": "Message"}
 }
 ```
 
@@ -724,9 +725,8 @@ Types: HTTP Request
 ```json
 {
   "url": "https://api.twilio.com/2010-04-01/Accounts/ACCOUNT_SID/Messages.json",
-  "method": "POST",
   "headers": {"Authorization": "Basic ..."},
-  "body": {"To": "+1555...", "Body": "Message"}
+  "data": {"To": "+1555...", "Body": "Message"}
 }
 ```
 
@@ -734,24 +734,33 @@ Types: HTTP Request
 ```json
 {
   "url": "https://api.example.com/v1/resource",
-  "method": "GET",
   "headers": {"Authorization": "Bearer TOKEN"}
 }
 ```
 
+### Limits
+
+- Responses larger than 10 MB are rejected.
+- At most 5 redirects are followed.
+- Each tool is rate limited to 100 calls per 60 seconds.
+- URLs are validated before the request is sent.
+- Only GET and POST are available as tool types. Other methods need the **HTTP Operation** type (a feature-flagged typed tool) or a custom function.
+
 ### Return Value
 
-HTTP response:
+A successful call returns a result like:
 
 ```json
 {
+  "success": true,
   "status_code": 200,
-  "body": {
-    "success": true,
-    "message_id": "12345"
-  }
+  "headers": {"content-type": "application/json"},
+  "data": {"message_id": "12345"},
+  "final_url": "https://api.example.com/v1/resource"
 }
 ```
+
+Failures return `success: false` with an `error` and a `suggestion`.
 
 ### Best Practices
 
@@ -767,10 +776,10 @@ HTTP response:
 
 All built-in tools respect Frappe's permission system:
 
-- **User permissions apply**: Agent runs with user's permissions
+- **User permissions apply**: The agent runs as the calling user (or the gateway's Run-as user or the flow owner, depending on how it was started)
 - **Role-based access**: Standard Frappe roles control access
 - **No elevation**: Tools cannot bypass permissions
-- **Audit trail**: All operations logged
+- **Audit trail**: Tool calls are recorded on the Agent Run
 
 **Example:**
 

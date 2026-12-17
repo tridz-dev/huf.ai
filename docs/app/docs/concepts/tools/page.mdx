@@ -19,7 +19,7 @@ The following table shows the kind of work agents do by calling tools:
 | Look up a customer | **Get Document** |
 | Create a support ticket | **Create Document** |
 | Check inventory levels | **Get List** |
-| Send a notification | **HTTP Request** or a custom function |
+| Send a notification | **POST** (HTTP), **Send Email** or a custom function |
 
 The agent decides which tool to use based on the conversation and tool descriptions.
 
@@ -74,7 +74,9 @@ Built-in tools are pre-configured for common Frappe operations. They cover the d
 | **Submit Document** | Submit a submittable DocType | "Submit the invoice" |
 | **Get List** | Query multiple documents | "List all open support tickets" |
 | **Run Agent** | Chain to another agent | "Ask the sales agent about this" |
-| **HTTP Request** | Call external APIs | "Send to Slack webhook" |
+| **GET / POST** | Call external HTTP endpoints | "Send to Slack webhook" |
+
+These are the most common types. The **Types** field on Agent Tool Function offers 34 tool types in total, including Cancel Document, Get Value, Set Value, Send Email, Get Report Result, Attach File to Document, Code Execution, conversation data tools and memory tools. A site also ships integration tools (for example Slack, Telegram, Google and GitHub tools) registered through the `huf_tools` hook.
 
 ### 2. Custom Tools
 
@@ -101,12 +103,11 @@ def calculate_discount(customer_type, order_total):
 
 ### 3. Discovered Tools
 
-Discovered tools are functions auto-discovered from your Frappe apps. They reduce setup effort because they are registered automatically and can be reused across projects.
+Discovered tools are functions that an installed Frappe app declares in its `huf_tools` hook. They reduce setup effort because Huf registers them as Agent Tool Function records of type **App Provided**, and they travel with the app.
 
-- Use the **`@agent_tool` decorator** in your app code to mark a function as a tool.
-- Tools are **auto-synced** when the app is installed.
-- **No manual setup** is required after the decorator is in place.
-- Tools can be **shared** across projects because they travel with the app.
+- Declare each tool (name, description, `function_path`, category and parameters) in your app's `hooks.py` under `huf_tools`.
+- Tools are **synced** on `bench migrate`, and a System Manager can run the sync manually.
+- Huf checks that each `function_path` imports and is callable before it registers the tool.
 
 See [Publishing Tools](/docs/tools/publishing) for details.
 
@@ -290,7 +291,7 @@ Run Agent chains to another agent for specialized tasks. It lets you keep each a
 
 ### Tool Execution Context
 
-Tools execute with the **permissions of the user** who triggered the agent. This keeps the agent inside the same authorization boundaries as a normal Frappe user.
+Tools execute with the **permissions of the user the run executes as**. For chat and API calls that is the user who called the agent; gateway runs use the gateway's Run-as user, and flow webhooks use the flow owner. This keeps the agent inside the same authorization boundaries as a normal Frappe user.
 
 | Principle | What it means |
 |---|---|
@@ -304,12 +305,12 @@ Follow these practices to keep agent capabilities aligned with what each user an
 
 1. **Least Privilege**: Only assign necessary tools to each agent.
 2. **Validate Inputs**: Custom functions should validate parameters before acting on them.
-3. **Audit Logs**: All tool calls are logged in Agent Run for review.
+3. **Audit Logs**: Tool calls are recorded on the Agent Run (as Agent Tool Call rows) for review.
 4. **Permission Checks**: Tools respect Frappe's permission system by default.
-5. **No Elevation**: Agents cannot escalate permissions beyond those of the triggering user.
+5. **No Elevation**: A run has no more permissions than the user it executes as: the calling user for chat and API calls, the gateway's Run-as user for gateway messages, or the flow owner for flow webhooks.
 
 <Callout type="warning">
-  An agent with a "Delete Document" tool can only delete documents the current user has permission to delete. Agents are not a security bypass.
+  An agent with a "Delete Document" tool can only delete documents the user it runs as has permission to delete. Agents are not a security bypass, so choose run-as users carefully.
 </Callout>
 
 ## Tool Performance

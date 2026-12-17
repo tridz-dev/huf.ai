@@ -6,746 +6,158 @@ import { Callout } from 'nextra/components'
 
 # Publishing Tools from Your App
 
-If you're building a Frappe app, you can publish tools that agents can automatically discover and use. This lets you share reusable agent capabilities across projects and with the community.
+If you are building a Frappe app, you can publish tools that agents discover automatically. Huf reads a hook named `huf_tools` from every installed app and creates an **Agent Tool Function** record of type **App Provided** for each declared tool.
 
 ## What Are Published Tools?
 
-**Published tools** are Python functions in your Frappe app that agents can automatically discover and use. Instead of manually creating Agent Tool Functions, you decorate your functions with `@agent_tool`, and Huf automatically syncs them when your app is installed.
-
-Published tools provide several advantages over manually configured tool functions.
+A **published tool** is a Python function in your app plus a small declaration in your app's `hooks.py`. The declaration names the tool, describes it to the model and lists its parameters. There is no decorator: Huf finds tools only through the `huf_tools` hook.
 
 <div className="huf-benefit-strip">
-  <div className="huf-benefit-cell"><span className="huf-benefit-label">Auto-discovery</span>Tools appear automatically when app is installed</div>
-  <div className="huf-benefit-cell"><span className="huf-benefit-label">No manual setup</span>No need to create Agent Tool Function records</div>
-  <div className="huf-benefit-cell"><span className="huf-benefit-label">Version control</span>Tools are versioned with your app</div>
-  <div className="huf-benefit-cell"><span className="huf-benefit-label">Reusable</span>Share tools across multiple sites/projects</div>
-  <div className="huf-benefit-cell"><span className="huf-benefit-label">Maintainable</span>Update tools by updating your app</div>
+  <div className="huf-benefit-cell"><span className="huf-benefit-label">Auto-sync</span>Tools are registered when the site is migrated</div>
+  <div className="huf-benefit-cell"><span className="huf-benefit-label">No manual records</span>No need to create Agent Tool Function records by hand</div>
+  <div className="huf-benefit-cell"><span className="huf-benefit-label">Ships with your app</span>Tool definitions are versioned with your app code</div>
+  <div className="huf-benefit-cell"><span className="huf-benefit-label">Validated</span>Huf checks that each function path imports and is callable</div>
 </div>
 
 ## How It Works
 
-Published tools are discovered and synced automatically through a simple lifecycle.
-
-### The Flow
-
-Publishing a tool follows a predictable path from code to agent availability.
-
 <Mermaid>{`
 flowchart LR
-    A["Write a Python function<br/>in your app"] --> B["Decorate it with<br/>@agent_tool"]
-    B --> C["Install your app on<br/>a Frappe site"]
-    C --> D["Huf discovers the<br/>decorated functions"]
-    D --> E["Huf creates Agent Tool<br/>Function records automatically"]
-    E --> F["Agents can use the<br/>tools immediately"]
+    A["Write a Python function<br/>in your app"] --> B["Declare it in the<br/>huf_tools hook"]
+    B --> C["Install or migrate<br/>the app"]
+    C --> D["Huf reads huf_tools<br/>and validates function_path"]
+    D --> E["Huf creates or updates<br/>Agent Tool Function records"]
+    E --> F["Assign the tool<br/>to an agent"]
 `}</Mermaid>
 
-### Auto-Sync Process
+Sync runs:
 
-When your app is installed or updated, Huf performs several sync actions.
+- on `bench migrate`, which scans all installed apps (this is the reliable path, so run it after installing your app),
+- right after your app is installed, but only if your app has a `huf/` folder for Huf app definitions, and
+- on demand, when a System Manager calls `huf.ai.tools.registry.sync_discovered_tools`.
 
-<div className="huf-feature-grid">
-  <div className="huf-feature-cell"><span className="huf-feature-label">Scan</span>Huf scans your app for <code>@agent_tool</code> decorated functions</div>
-  <div className="huf-feature-cell"><span className="huf-feature-label">Create or Update</span>Creates or updates Agent Tool Function records</div>
-  <div className="huf-feature-cell"><span className="huf-feature-label">Link</span>Links tools to your app for tracking</div>
-  <div className="huf-feature-cell"><span className="huf-feature-label">Availability</span>Makes tools available to all agents</div>
-</div>
-
-<div className="huf-cli-note">
-<strong>Sync happens automatically during:</strong>
-<ul>
-<li>App installation (<code>bench install-app</code>)</li>
-<li>App migration (<code>bench migrate</code>)</li>
-<li>Manual sync (via Huf hooks)</li>
-</ul>
-</div>
+A full scan also removes App Provided tools whose declaration has disappeared.
 
 ## Creating a Published Tool
 
-Follow these steps to publish a tool from your Frappe app.
+### 1. Write the function
 
-<div className="huf-procedure-step">
-  <div className="huf-step-counter">1</div>
-  <div>
-    <h3 className="huf-step-title" id="write-your-function">Write Your Function</h3>
-    <div className="huf-step-body">
+The function receives the model's arguments as keyword arguments and should return JSON-serializable data.
 
-Create a function in your app with proper structure:
-
-**File:** `my_app/api/tools.py`
+**File:** `my_app/agent_tools.py`
 
 ```python
+import json
+
 import frappe
-from huf.ai.tool_discovery import agent_tool
 
-@agent_tool
-def calculate_discount(customer_type: str, order_total: float) -> dict:
-    """
-    Calculate discount percentage and amount based on customer type and order total.
-    
-    This tool helps agents determine appropriate discounts for customers.
-    
-    Args:
-        customer_type (str): Type of customer (Wholesale, Retail, Distributor)
-        order_total (float): Total order amount before discount
-        
-    Returns:
-        dict: Discount details including percentage, amount, and final total
-        
-    Example:
-        >>> calculate_discount("Wholesale", 1000.0)
-        {"discount_pct": 15.0, "discount_amount": 150.0, "final_total": 850.0}
-    """
-    # Define discount rules
-    discount_rules = {
-        "Wholesale": 0.15,      # 15% discount
-        "Distributor": 0.20,    # 20% discount
-        "Retail": 0.05          # 5% discount
-    }
-    
-    # Get base discount from customer type
-    base_discount = discount_rules.get(customer_type, 0.0)
-    
-    # Additional discount for large orders
+
+def calculate_discount(**kwargs) -> str:
+    """Return the discount for a customer type and order total."""
+    customer_type = (kwargs.get("customer_type") or "").strip()
+    order_total = float(kwargs.get("order_total") or 0)
+
+    rates = {"Wholesale": 0.15, "Distributor": 0.20, "Retail": 0.05}
+    pct = rates.get(customer_type, 0.0)
     if order_total > 10000:
-        base_discount += 0.05  # Extra 5% for orders over $10k
-    
-    # Calculate discount amount
-    discount_amount = order_total * base_discount
-    final_total = order_total - discount_amount
-    
-    return {
-        "customer_type": customer_type,
-        "order_total": order_total,
-        "discount_pct": round(base_discount * 100, 2),
-        "discount_amount": round(discount_amount, 2),
-        "final_total": round(final_total, 2)
-    }
+        pct += 0.05
+
+    amount = round(order_total * pct, 2)
+    return json.dumps({
+        "success": True,
+        "discount_pct": round(pct * 100, 2),
+        "discount_amount": amount,
+        "final_total": round(order_total - amount, 2),
+    })
 ```
 
-    </div>
-  </div>
-</div>
+### 2. Declare it in `hooks.py`
 
-<div className="huf-procedure-step">
-  <div className="huf-step-counter">2</div>
-  <div>
-    <h3 className="huf-step-title" id="import-the-decorator">Import the Decorator</h3>
-    <div className="huf-step-body">
+`huf_tools` is a list. Each entry is either a tool dictionary or a dotted path to a dictionary or list of dictionaries.
 
-Make sure to import `agent_tool` from Huf:
+**File:** `my_app/hooks.py`
 
 ```python
-from huf.ai.tool_discovery import agent_tool
+huf_tools = [
+    "my_app.agent_tools.MY_APP_TOOLS",
+]
 ```
 
-<Callout type="info">
-If Huf isn't installed, handle gracefully:
+**File:** `my_app/agent_tools.py` (add below the function)
 
 ```python
-try:
-    from huf.ai.tool_discovery import agent_tool
-except ImportError:
-    # Huf not installed, define a no-op decorator
-    def agent_tool(func):
-        return func
-```
-</Callout>
-
-    </div>
-  </div>
-</div>
-
-<div className="huf-procedure-step">
-  <div className="huf-step-counter">3</div>
-  <div>
-    <h3 className="huf-step-title" id="add-metadata-optional">Add Metadata (Optional)</h3>
-    <div className="huf-step-body">
-
-The decorator accepts optional metadata to improve discovery.
-
-```python
-@agent_tool(
-    category="Pricing",
-    description="Calculate discounts for customers",
-    tags=["pricing", "discount", "customer"]
-)
-def calculate_discount(customer_type: str, order_total: float) -> dict:
-    # Function implementation
-    pass
+MY_APP_TOOLS = [
+    {
+        "tool_name": "calculate_discount",
+        "description": "Calculate the discount for a customer type and an order total.",
+        "function_path": "my_app.agent_tools.calculate_discount",
+        "category": "Pricing",
+        "parameters": [
+            {
+                "fieldname": "customer_type",
+                "type": "string",
+                "required": 1,
+                "description": "Wholesale, Retail or Distributor",
+            },
+            {
+                "fieldname": "order_total",
+                "type": "number",
+                "required": 1,
+                "description": "Order amount before discount",
+            },
+        ],
+    },
+]
 ```
 
-| Option | Purpose |
-|---|---|
-| `category` | Group tools by category (e.g., "Pricing", "Inventory", "Sales") |
-| `description` | Override auto-generated description |
-| `tags` | Searchable tags for tool discovery |
-
-    </div>
-  </div>
-</div>
-
-<div className="huf-procedure-step">
-  <div className="huf-step-counter">4</div>
-  <div>
-    <h3 className="huf-step-title" id="install-your-app">Install Your App</h3>
-    <div className="huf-step-body">
-
-Install your app on a Frappe site that has Huf enabled.
+### 3. Install or migrate
 
 ```bash
-bench --site sitename install-app my_app
+bench --site your-site migrate
 ```
 
-Huf automatically:
-
-<div className="huf-feature-grid">
-  <div className="huf-feature-cell"><span className="huf-feature-label">Scan</span>Scans your app for <code>@agent_tool</code> functions</div>
-  <div className="huf-feature-cell"><span className="huf-feature-label">Create</span>Creates Agent Tool Function records</div>
-  <div className="huf-feature-cell"><span className="huf-feature-label">Link</span>Links them to your app</div>
-</div>
-
-**Check in Desk:** Navigate to **Huf → Agent Tool Function** and filter by your app name.
-
-    </div>
-  </div>
-</div>
-
-## Tool Metadata from Docstrings
-
-Huf extracts metadata from your function docstring to build tool records.
-
-### Function Description
-
-The main docstring becomes the tool description.
-
-```python
-@agent_tool
-def get_customer_orders(customer_id: str):
-    """
-    Retrieve all sales orders for a customer with order details,
-    status, and totals. Use this when users ask about customer
-    order history or purchase patterns.
-    """
-    pass
-```
-
-Follow these guidelines when writing descriptions:
-
-**Best Practices:**
-- Start with what the tool does
-- Mention when agents should use it
-- Include use case examples
-- Be specific and clear
-
-### Parameter Documentation
-
-Document parameters in the docstring so agents know what to pass.
-
-```python
-@agent_tool
-def create_quote(items: list, customer_id: str, valid_until: str = None):
-    """
-    Create a sales quote with items for a customer.
-    
-    Args:
-        items (list): List of items with 'item_code', 'qty', 'rate'
-        customer_id (str): Customer ID to quote for
-        valid_until (str, optional): Quote expiry date (YYYY-MM-DD)
-        
-    Returns:
-        dict: Created quote details with quote ID
-    """
-    pass
-```
-
-Keep these guidelines in mind when documenting parameters:
-
-**Parameter Types:**
-- Document types clearly (`str`, `int`, `float`, `list`, `dict`)
-- Mark optional parameters
-- Provide example values
-- Explain complex structures
-
-### Return Value Documentation
-
-Document what the function returns to help agents interpret results.
-
-```python
-@agent_tool
-def analyze_sales_trends(period_days: int = 30):
-    """
-    Analyze sales trends over a period.
-    
-    Returns:
-        dict: Analysis results with:
-            - total_revenue (float): Total sales in period
-            - order_count (int): Number of orders
-            - top_customers (list): Top 5 customers by revenue
-            - growth_rate (float): Percentage growth vs previous period
-    """
-    pass
-```
-
-## Advanced Patterns
-
-These patterns help you organize and conditionally expose tools.
-
-### Tool Categories
-
-Group related tools with categories so agents can discover them by context.
-
-```python
-# Pricing tools
-@agent_tool(category="Pricing")
-def calculate_discount(...):
-    pass
-
-@agent_tool(category="Pricing")
-def apply_promotion_code(...):
-    pass
-
-# Inventory tools
-@agent_tool(category="Inventory")
-def check_stock_levels(...):
-    pass
-
-@agent_tool(category="Inventory")
-def calculate_reorder_quantity(...):
-    pass
-```
-
-Agents can discover tools by category, making it easier to find relevant capabilities.
-
-### Conditional Tool Registration
-
-Register tools only when dependencies are present.
-
-```python
-import frappe
-
-@agent_tool
-def advanced_analytics(...):
-    """Advanced analytics (requires Analytics app)."""
-    if not frappe.db.exists("Module Def", {"name": "Analytics"}):
-        frappe.throw("Analytics module not installed")
-    # Implementation
-    pass
-```
-
-### Tool Dependencies
-
-Document dependencies in docstrings so agents know prerequisites.
-
-```python
-@agent_tool
-def sync_with_external_system(...):
-    """
-    Sync data with external system.
-    
-    Requires:
-        - External API credentials configured
-        - Network access to external system
-        - Valid API key in app settings
-    """
-    pass
-```
-
-## Tool Discovery Process
-
-Huf finds and registers your tools through a structured scan.
-
-### How Huf Finds Your Tools
-
-The discovery process runs through these stages.
-
-<Mermaid>{`
-flowchart LR
-    A["Scan app directory<br/>Huf scans your app's Python modules"] --> B["Import modules<br/>Attempts to import modules (handles errors gracefully)"]
-    B --> C["Find decorators<br/>Looks for @agent_tool decorated functions"]
-    C --> D["Extract metadata<br/>Reads function signature, docstring, decorator args"]
-    D --> E["Create records<br/>Creates Agent Tool Function records"]
-    E --> F["Link to app<br/>Associates tools with your app"]
-`}</Mermaid>
-
-### Module Scanning
-
-Huf scans specific locations in your app.
-
-Huf scans these locations:
-- `{app_name}/api/` directory
-- `{app_name}/utils/` directory
-- Any module imported by your app's hooks
-
-**Best Practice:** Put tools in `{app_name}/api/tools.py` for clarity.
-
-### Error Handling
-
-Discovery continues even when individual tools fail.
-
-If a tool function has errors:
-- Huf logs the error but continues scanning
-- Other tools are still registered
-- Check logs for specific tool errors
-- Fix errors and re-run migration
-
-## Updating Published Tools
-
-Tools stay in sync with your app as you release updates.
-
-### Modifying Tools
-
-When you update a tool function, migration propagates the changes.
-
-<Mermaid>{`
-flowchart LR
-    A["Update your code<br/>in the app"] --> B["Run migration<br/>bench --site sitename migrate"]
-    B --> C["Huf syncs<br/>Automatically updates Agent Tool Function records"]
-    C --> D["Agents get updates<br/>New version available immediately"]
-`}</Mermaid>
-
-The following changes are synchronized:
-
-**Changes that sync:**
-- Function signature (parameters)
-- Docstring (description)
-- Decorator metadata
-- Function implementation (not stored, but used)
-
-### Versioning
-
-Tools are versioned with your app.
-
-- **App version** tracks tool versions
-- **Update app** to update tools
-- **Rollback app** to rollback tools
-
-### Breaking Changes
-
-If you make breaking changes, choose one of these strategies.
-
-**Option 1: Deprecate and Replace**
-```python
-@agent_tool
-def old_tool_name(...):
-    """DEPRECATED: Use new_tool_name instead."""
-    frappe.msgprint("This tool is deprecated. Use new_tool_name.")
-    return new_tool_name(...)
-
-@agent_tool
-def new_tool_name(...):
-    """Improved version of old tool."""
-    pass
-```
-
-**Option 2: Maintain Compatibility**
-```python
-@agent_tool
-def tool_name(param1, param2=None, **kwargs):
-    """Handle both old and new parameter formats."""
-    # Support old format
-    if param2 is None and 'old_param' in kwargs:
-        param2 = kwargs['old_param']
-    # New implementation
-    pass
-```
-
-## Best Practices
-
-These guidelines help you design reliable, maintainable tools.
-
-### Function Design
-
-Keep tool functions focused and well documented.
-
-**Do:**
-- Write focused, single-purpose functions
-- Use clear, descriptive names
-- Document everything in docstrings
-- Handle errors gracefully
-- Return structured data (dicts)
-- Add type hints for parameters
-
-**Don't:**
-- Create mega-functions that do everything
-- Use vague parameter names
-- Forget error handling
-- Return raw database objects
-- Make functions depend on global state
-
-### Documentation
-
-Comprehensive docstrings make tools easier for agents to use.
-
-```python
-@agent_tool
-def process_order(order_id: str, payment_method: str) -> dict:
-    """
-    Process a sales order with payment and inventory updates.
-    
-    This tool handles the complete order processing workflow including
-    payment validation, inventory deduction, and order confirmation.
-    
-    Args:
-        order_id (str): The sales order ID to process
-        payment_method (str): Payment method (Card, Bank Transfer, Cash)
-        
-    Returns:
-        dict: Processing result with:
-            - success (bool): Whether processing succeeded
-            - invoice_id (str): Generated invoice ID if successful
-            - errors (list): Any errors encountered
-            
-    Raises:
-        frappe.ValidationError: If order is invalid or cannot be processed
-        
-    Example:
-        >>> process_order("SO-2024-001", "Card")
-        {"success": True, "invoice_id": "INV-2024-001", "errors": []}
-        
-    Note:
-        This tool requires:
-        - Order must be in Draft status
-        - Sufficient inventory available
-        - Valid payment method configured
-    """
-    pass
-```
-
-### Error Handling
-
-Always handle errors so agents receive useful feedback.
-
-```python
-@agent_tool
-def safe_operation(param: str) -> dict:
-    """Safe operation with error handling."""
-    try:
-        # Validate input
-        if not param:
-            frappe.throw("Parameter is required")
-        
-        # Perform operation
-        result = perform_operation(param)
-        
-        return {"success": True, "result": result}
-        
-    except frappe.ValidationError as e:
-        # User errors - return to agent
-        return {"success": False, "error": str(e)}
-        
-    except Exception as e:
-        # System errors - log and return generic message
-        frappe.log_error(f"Tool error: {str(e)}")
-        return {"success": False, "error": "An error occurred processing your request"}
-```
-
-### Testing Tools
-
-Test your tools before publishing to catch regressions early.
-
-```python
-# In your app's test file
-import unittest
-
-class TestTools(unittest.TestCase):
-    def test_calculate_discount(self):
-        from my_app.api.tools import calculate_discount
-        
-        result = calculate_discount("Wholesale", 1000.0)
-        
-        self.assertEqual(result["discount_pct"], 15.0)
-        self.assertEqual(result["discount_amount"], 150.0)
-        self.assertEqual(result["final_total"], 850.0)
-```
-
-## Sharing Tools
-
-Published tools can be shared inside your organization or with the wider community.
-
-### Within Your Organization
-
-Install your app on multiple sites to share tools internally.
-
-**Multiple Sites:**
-- Install your app on all sites
-- Tools automatically available everywhere
-- Consistent toolset across sites
-
-**Version Control:**
-- Tools in git with your app
-- Version controlled
-- Easy to rollback
-
-### With the Community
-
-Open-source your app to let others use and contribute to your tools.
-
-**Open Source Apps:**
-- Publish your app on GitHub
-- Others can install and use your tools
-- Contribute to the Huf ecosystem
-
-**Documentation:**
-- Document your tools in app README
-- Explain use cases
-- Provide examples
+Open **Desk → Huf → Agent Tool Function**. The tool appears with **Types** set to `App Provided` and **Provider App** set to your app. Add it to an agent's **Agent Tool** table like any other tool.
+
+## Declaration fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `tool_name` | Yes | Unique tool name. A tool with an existing name is updated. |
+| `function_path` | Yes | Dotted path to a callable that Huf can import. |
+| `description` | Recommended | What the model sees. It decides when the tool is used. |
+| `category` | Recommended | Agent Tool Type label. Created if it does not exist. |
+| `parameters` | No | List of parameter dictionaries (see below). Must be a list. |
+| `required_roles` | No | Roles allowed to use the tool. |
+| `requires_confirmation` | No | Ask the user to confirm before the tool runs. |
+| `is_outbound` | No | Marks tools that send data out of the system. |
+| `service` | No | Integration service name, for tools that need credentials. |
+
+Each parameter accepts `fieldname` (or `name`), `label`, `type` (`string`, `integer`, `number`, `float`, `boolean`, `object` or `array`; default `string`), `required`, and `description`.
+
+<Callout type="warning">
+Tools run with real side effects. Validate arguments inside your function, check Frappe permissions with `frappe.has_permission` where the tool touches documents, and use `required_roles` and `requires_confirmation` for anything that writes data or contacts people.
+</Callout>
+
+## Updating and removing tools
+
+Edit the declaration or the function, then run `bench migrate`. Huf updates the existing Agent Tool Function record in place, matched by `tool_name`. When you remove a declaration, the next full sync (such as `bench migrate`) removes the record.
 
 ## Troubleshooting
 
-If tools don't appear or update as expected, check these common causes.
+**Tool does not appear**
+- Check the `huf_tools` entry is in your app's `hooks.py` and the app is installed on the site.
+- Confirm the dotted path imports: `bench --site your-site console` then `import my_app.agent_tools`.
+- Run `bench --site your-site migrate` and read the Error Log entry titled `Tool sync after migrate had errors`, which lists tools that failed validation.
+- Each tool needs a `tool_name` and a `function_path`; a missing field is reported and the tool is skipped.
 
-**Tools not appearing:**
-- Check app is installed: `bench --site sitename list-apps`
-- Verify decorator import: `from huf.ai.tool_discovery import agent_tool`
-- Run migration: `bench --site sitename migrate`
-- Check logs for discovery errors
+**"Function is not callable" or import error**
+- Fix the module path, make sure the function exists at module level, and restart the bench after code changes.
 
-**Tools not updating:**
-- Run migration after code changes
-- Clear cache: `bench --site sitename clear-cache`
-- Check Agent Tool Function records in Desk
-
-**Import errors:**
-- Ensure Huf is installed: `bench --site sitename list-apps | grep huf`
-- Check Python path and imports
-- Verify function is in scanned directory
-
-**Permission errors:**
-- Tools respect Frappe permissions
-- Check user has access to underlying DocTypes
-- Verify function doesn't bypass permissions
-
-## Example: Complete Tool Package
-
-Here is a complete example of a tool package in one module.
-
-**File:** `my_app/api/tools.py`
-
-```python
-"""
-Agent tools for My App.
-
-This module provides reusable tools for Huf agents.
-"""
-
-import frappe
-from huf.ai.tool_discovery import agent_tool
-from typing import List, Dict, Optional
-
-@agent_tool(category="Sales")
-def get_customer_orders(customer_id: str, status: Optional[str] = None) -> Dict:
-    """
-    Retrieve sales orders for a customer.
-    
-    Args:
-        customer_id (str): Customer ID
-        status (str, optional): Filter by status (Draft, Submitted, etc.)
-        
-    Returns:
-        dict: List of orders with details
-    """
-    filters = {"customer": customer_id}
-    if status:
-        filters["status"] = status
-        
-    orders = frappe.get_all(
-        "Sales Order",
-        filters=filters,
-        fields=["name", "grand_total", "status", "delivery_date"]
-    )
-    
-    return {
-        "customer_id": customer_id,
-        "order_count": len(orders),
-        "orders": orders
-    }
-
-@agent_tool(category="Inventory")
-def check_item_availability(item_code: str, warehouse: Optional[str] = None) -> Dict:
-    """
-    Check item stock availability.
-    
-    Args:
-        item_code (str): Item code to check
-        warehouse (str, optional): Specific warehouse, or all if None
-        
-    Returns:
-        dict: Stock levels and availability
-    """
-    filters = {"item_code": item_code}
-    if warehouse:
-        filters["warehouse"] = warehouse
-        
-    bins = frappe.get_all(
-        "Bin",
-        filters=filters,
-        fields=["warehouse", "actual_qty", "reserved_qty"]
-    )
-    
-    total_qty = sum(bin.actual_qty for bin in bins)
-    total_reserved = sum(bin.reserved_qty for bin in bins)
-    available = total_qty - total_reserved
-    
-    return {
-        "item_code": item_code,
-        "total_quantity": total_qty,
-        "reserved_quantity": total_reserved,
-        "available_quantity": available,
-        "warehouses": [
-            {
-                "warehouse": bin.warehouse,
-                "quantity": bin.actual_qty,
-                "available": bin.actual_qty - bin.reserved_qty
-            }
-            for bin in bins
-        ]
-    }
-
-@agent_tool(category="Pricing")
-def calculate_order_total(items: List[Dict], customer_id: str) -> Dict:
-    """
-    Calculate total order amount with discounts and taxes.
-    
-    Args:
-        items (list): List of items with 'item_code', 'qty', 'rate'
-        customer_id (str): Customer ID for pricing rules
-        
-    Returns:
-        dict: Calculated totals with breakdown
-    """
-    # Implementation
-    subtotal = sum(item["qty"] * item["rate"] for item in items)
-    
-    # Get customer discount
-    customer = frappe.get_doc("Customer", customer_id)
-    discount_pct = customer.default_discount_percentage or 0
-    discount_amount = subtotal * (discount_pct / 100)
-    
-    # Calculate tax (simplified)
-    tax_rate = 0.10  # 10% tax
-    tax_amount = (subtotal - discount_amount) * tax_rate
-    
-    total = subtotal - discount_amount + tax_amount
-    
-    return {
-        "subtotal": round(subtotal, 2),
-        "discount_percentage": discount_pct,
-        "discount_amount": round(discount_amount, 2),
-        "tax_rate": tax_rate,
-        "tax_amount": round(tax_amount, 2),
-        "grand_total": round(total, 2)
-    }
-```
+**Parameters not shown to the model**
+- `parameters` must be a list of dictionaries. Anything else is rejected.
 
 ## What's Next?
 
-Continue with these related guides.
-
-- **[Custom Tools](/docs/tools/custom)** - Creating tools manually
-- **[Built-in Tools](/docs/tools/built-in)** - Using Huf's built-in tools
-- **[Creating Agents](/docs/guides/creating-agents)** - Assign published tools to agents
-- **[Development](/docs/development)** - More app development resources
-
----
-
-**Questions?** Visit [GitHub discussions](https://github.com/tridz-dev/huf/discussions) or check the [Huf source code](https://github.com/tridz-dev/huf).
+- **[Creating Custom Tools](/docs/tools/custom)** - Create a tool by hand without publishing an app
+- **[Built-in Tools](/docs/tools/built-in)** - Tools that ship with Huf
+- **[Development](/docs/development)** - More ways to extend Huf

@@ -53,8 +53,8 @@ Before creating an agent, plan its purpose, scope, and capabilities.
 - **Speed:** Real-time needs faster models
 
 **Guidelines:**
-- Simple FAQ: GPT-3.5 Turbo or Claude Haiku
-- Complex analysis: GPT-4 Turbo or Claude Opus
+- Simple FAQ: a small, fast model
+- Complex analysis: a larger reasoning model
 - High volume: Cheaper models with good instructions
 - Critical decisions: More powerful models
 
@@ -132,7 +132,7 @@ Choose tools that match your agent's responsibilities.
    - Data retrieval → Get Document, Get List
    - Data creation → Create Document
    - Data updates → Update Document
-   - External calls → HTTP Request
+   - External calls → GET / POST (HTTP tools)
    - Complex logic → Custom Tools
 
 3. **Minimize tool count**
@@ -147,7 +147,7 @@ Choose tools that match your agent's responsibilities.
 - get_order (Get Document)
 - get_list_tickets (Get List)
 - create_support_ticket (Create Document)
-- send_notification (HTTP Request)
+- send_notification (POST)
 
 **Total: 5 tools** (focused and sufficient)
 

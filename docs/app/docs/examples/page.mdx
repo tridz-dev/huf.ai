@@ -15,7 +15,7 @@ Complete, production-ready agent configurations you can use as templates or star
 <ConfigPanel title="Agent Configuration">
   <ConfigField label="Agent Name" value="Invoice Validator" />
   <ConfigField label="Provider" value="Your OpenAI provider" />
-  <ConfigField label="Model" value="gpt-4-turbo (or gpt-3.5-turbo for cost savings)" />
+  <ConfigField label="Model" value="a larger model (or a smaller one for cost savings)" />
   <ConfigField label="Temperature" value="0.3 (focused, consistent validation)" />
   <ConfigField label="Allow Chat" value="No (triggered automatically)" />
 </ConfigPanel>
@@ -73,7 +73,7 @@ Be thorough but efficient. Focus on accuracy over speed.
    - Reference DocType: Sales Invoice
    - Description: Add validation comments to invoice
 
-6. **HTTP Request** (Slack Notification)
+6. **POST** (Slack Notification)
    - Tool Name: `notify_accounts_team`
    - Description: Send notification to accounts team Slack channel
 
@@ -84,11 +84,9 @@ Be thorough but efficient. Focus on accuracy over speed.
   <ConfigField label="Reference DocType" value="Sales Invoice" />
   <ConfigField label="Document Event" value="On Submit" />
   <ConfigField label="Condition" value="None (validate all submitted invoices)" />
-  <ConfigSection title="Prompt Template">
+  <ConfigSection title="Agent Instructions">
     ```
-    A sales invoice has been submitted: {name}
-    Customer: {customer}
-    Total Amount: {grand_total}
+    A sales invoice has been submitted. Read it with your tools.
 
     Please validate this invoice:
     1. Check pricing against price list
@@ -135,7 +133,7 @@ Be thorough but efficient. Focus on accuracy over speed.
 <ConfigPanel title="Agent Configuration">
   <ConfigField label="Agent Name" value="Email Auto-Responder" />
   <ConfigField label="Provider" value="Your Anthropic provider" />
-  <ConfigField label="Model" value="claude-3-sonnet (good for email understanding)" />
+  <ConfigField label="Model" value="a mid-size model (good for email understanding)" />
   <ConfigField label="Temperature" value="0.7 (balanced, natural responses)" />
   <ConfigField label="Allow Chat" value="No" />
 </ConfigPanel>
@@ -208,7 +206,7 @@ of the original email (formal vs casual).
    - Reference DocType: Communication
    - Description: Save email to Frappe
 
-5. **HTTP Request** (Email Send)
+5. **Send Email**
    - Tool Name: `send_email_response`
    - Description: Send email response via Frappe email
 
@@ -223,13 +221,10 @@ of the original email (formal vs casual).
   <ConfigField label="Trigger Type" value="Doc Event" />
   <ConfigField label="Reference DocType" value="Communication" />
   <ConfigField label="Document Event" value="After Insert" />
-  <ConfigField label="Condition" value={`{"communication_type": "Communication", "sent_or_received": "Received", "email_status": "Open"}`} />
-  <ConfigSection title="Prompt Template">
+  <ConfigField label="Condition" value={`doc.communication_type == "Communication" and doc.sent_or_received == "Received" and doc.email_status == "Open"`} />
+  <ConfigSection title="Agent Instructions">
     ```
-    A new email has been received:
-    From: {sender}
-    Subject: {subject}
-    Content: {content}
+    A new email has been received. Read its sender, subject and content with your tools.
 
     Please process this email:
     1. Categorize it
@@ -270,7 +265,7 @@ of the original email (formal vs casual).
 <ConfigPanel title="Agent Configuration">
   <ConfigField label="Agent Name" value="Sales Lead Qualifier" />
   <ConfigField label="Provider" value="Your OpenAI provider" />
-  <ConfigField label="Model" value="gpt-4-turbo (good for analysis)" />
+  <ConfigField label="Model" value="a larger model (good for analysis)" />
   <ConfigField label="Temperature" value="0.5 (balanced analysis)" />
   <ConfigField label="Allow Chat" value="No" />
 </ConfigPanel>
@@ -348,7 +343,7 @@ Be thorough in analysis. Better to over-qualify than miss opportunities.
    - Reference DocType: Task
    - Description: Create follow-up task for sales rep
 
-6. **HTTP Request** (Slack Notification)
+6. **POST** (Slack Notification)
    - Tool Name: `notify_sales_rep`
    - Description: Notify assigned sales rep via Slack
 
@@ -359,15 +354,10 @@ Be thorough in analysis. Better to over-qualify than miss opportunities.
   <ConfigField label="Reference DocType" value="Lead" />
   <ConfigField label="Document Event" value="After Insert" />
   <ConfigField label="Condition" value="None (qualify all new leads)" />
-  <ConfigSection title="Prompt Template">
+  <ConfigSection title="Agent Instructions">
     ```
     A new lead has been created:
-    Company: {company_name}
-    Contact: {lead_name}
-    Email: {email_id}
-    Source: {source}
-    Description: {description}
-    Territory: {territory}
+    Read the lead's company, contact, email, source, description and territory.
 
     Please:
     1. Score this lead (0-100)
@@ -413,7 +403,7 @@ Be thorough in analysis. Better to over-qualify than miss opportunities.
 <ConfigPanel title="Agent Configuration">
   <ConfigField label="Agent Name" value="Inventory Alert Bot" />
   <ConfigField label="Provider" value="Your OpenAI provider" />
-  <ConfigField label="Model" value="gpt-3.5-turbo (cost-effective for monitoring)" />
+  <ConfigField label="Model" value="a small model (cost-effective for monitoring)" />
   <ConfigField label="Temperature" value="0.2 (very focused, data-driven)" />
   <ConfigField label="Allow Chat" value="No" />
 </ConfigPanel>
@@ -493,7 +483,7 @@ Be proactive. It's better to order early than run out of stock.
    - Reference DocType: Communication
    - Description: Create alert notification
 
-7. **HTTP Request** (Slack/Email)
+7. **POST** (Slack webhook) or **Send Email**
    - Tool Name: `send_inventory_alert`
    - Description: Send inventory alerts to procurement team
 
@@ -501,8 +491,9 @@ Be proactive. It's better to order early than run out of stock.
 
 <ConfigPanel title="Agent Trigger">
   <ConfigField label="Trigger Type" value="Schedule" />
-  <ConfigField label="Schedule" value="Every 6 hours (Cron: 0 */6 * * *)" />
-  <ConfigSection title="Prompt Template">
+  <ConfigField label="Scheduled Interval" value="Hourly" />
+  <ConfigField label="Interval Count" value="6 (every 6 hours)" />
+  <ConfigSection title="Agent Instructions">
     ```
     It's time to check inventory levels. Please:
     1. Identify all items below reorder level
