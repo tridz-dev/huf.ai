@@ -1,6 +1,6 @@
 # Knowledge System Testing Guide
 
-This guide provides step-by-step instructions for testing the Huf Knowledge System Phase 1.
+This guide provides step-by-step instructions for testing the Huf knowledge system (`v1.0.0-beta.12`) using the default `sqlite_fts` keyword backend. Vector and hybrid backends need an embedding provider and model, which are not covered here.
 
 ## Prerequisites
 
@@ -8,18 +8,16 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
    ```bash
    bench setup requirements
    ```
-   This will install `llama-index-core` and other required packages.
+   This installs `llama-index-core` and the file extraction libraries (`pypdf`, `python-docx`, `python-pptx`, `openpyxl`, `beautifulsoup4`), which are core dependencies of Huf.
 
 2. **Run Migrations**
    ```bash
    bench migrate
    ```
-   This creates the new DocTypes: `Knowledge Source`, `Knowledge Input`, and `Agent Knowledge`.
+   This creates the knowledge DocTypes, including `Knowledge Source`, `Knowledge Input` and `Agent Knowledge`.
 
-3. **Optional Dependencies for File Extraction**
-   - PDF: `pip install pypdf` or `pip install PyPDF2`
-   - DOCX: `pip install python-docx`
-   - URL: `pip install requests beautifulsoup4`
+3. **Background workers**
+   Indexing runs as a background job and uses a Redis lock, so make sure workers and Redis are running (`bench start` runs them in development).
 
 ## Step-by-Step Testing Guide
 
@@ -30,15 +28,15 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 3. Fill in the form:
    - **Source Name**: `Test Documentation`
    - **Description**: `Test knowledge source for PDF documents`
-   - **Knowledge Type**: `sqlite_fts` (default, only option in Phase 1)
-   - **Scope**: `Site` (default)
+   - **Knowledge Type**: `sqlite_fts` (keyword search, no embedding model needed)
+   - **Scope**: `Site` (the Scope field also offers Workspace, Agent and Global)
    - **Chunk Size**: `512` (default)
    - **Chunk Overlap**: `50` (default)
 4. Click **Save**
 
 **Expected Result**: 
 - Knowledge Source is created with status `Pending`
-- SQLite database file is initialized (check `/private/files/knowledge/`)
+- The source is ready for inputs (an SQLite file is created under the site's `private/files/knowledge/` folder when content is indexed)
 
 ### Step 2: Add a PDF File Input
 
@@ -61,7 +59,7 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 **Troubleshooting**:
 - If status stays `Pending`, check background job queue: `bench --site [site] console`
 - If status is `Error`, check `Error Message` field
-- Verify PDF extractor is installed: `pip list | grep -i pdf`
+- Verify the PDF library is installed: `pip list | grep -i pdf` (`pypdf` is a core Huf dependency)
 
 ### Step 3: Add Text Input (Alternative)
 
@@ -125,7 +123,7 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 
 1. Open the **Agent** you just configured
 2. Ensure **Mode** is set to `Mandatory` in the Knowledge Sources table
-3. Navigate to **Agent Console** (or use Agent Chat)
+3. Open **Agent Chat** (in Desk) or the `/huf` chat
 4. Enter a test prompt that should benefit from your knowledge:
    ```
    How do I install the product?
@@ -143,7 +141,7 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 
 **Verification**:
 1. Open the **Agent Run** document
-2. Check **Metadata** tab → **Knowledge Usage** section
+2. Check the **Knowledge Usage** section (it is on the **Response** tab)
 3. Verify `knowledge_sources_used` contains your source name
 4. Verify `chunks_injected` > 0
 
@@ -205,8 +203,8 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 ### Test Deduplication
 
 1. Try adding the same file/text twice to a Knowledge Source
-2. **Expected**: Second attempt should fail with "This content already exists" error
-3. Verify using `source_hash` field for deduplication
+2. **Expected**: The second attempt is rejected with "This content already exists in the knowledge source" or marked `Skipped` as a duplicate
+3. Verify using `source_hash` field for deduplication. Depending on the path, the duplicate is rejected on save or recorded as `Skipped` with the reason `Duplicate`
 
 ### Test Error Handling
 
@@ -221,11 +219,11 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 2. **Expected**: Redis lock prevents conflicts
 3. All inputs process successfully (may take longer)
 
-### Test Search Performance
+### Test Search Speed
 
 1. Add a large PDF (100+ pages)
-2. Measure search latency for various queries
-3. **Expected**: SQLite FTS5 provides fast keyword search (<100ms typically)
+2. Run several queries with **Test Search** and note the response time
+3. **Expected**: keyword search over a local SQLite index should return quickly. Measure on your own hardware and content, because speed depends on the chunk count and the server
 
 ## Troubleshooting
 
@@ -239,7 +237,7 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 ### Issue: PDF Extraction Fails
 
 **Solution**:
-- Install PDF library: `pip install pypdf`
+- Reinstall requirements (`bench setup requirements`) so `pypdf` is present
 - Check file is valid PDF
 - Try with a different PDF file
 - Check error message in Knowledge Input
@@ -250,7 +248,7 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 - Verify Knowledge Source status is `Ready`
 - Check `Total Chunks` > 0
 - Try broader search terms
-- Verify query doesn't contain special FTS5 characters
+- Try plain keywords: the keyword backend matches words, not meaning, so a paraphrase of the text may not match
 - Test search directly using "Test Search" button
 
 ### Issue: Agent Doesn't Use Knowledge
@@ -270,19 +268,9 @@ This guide provides step-by-step instructions for testing the Huf Knowledge Syst
 - Rebuild index after changing settings
 - Larger chunk_size = fewer chunks, more context per chunk
 
-## Performance Benchmarks
+## Capacity
 
-### Expected Performance (SQLite FTS5)
-
-- **Indexing**: ~100-500 chunks/second
-- **Search**: <100ms for queries on 10K chunks
-- **File Size**: ~1-2KB per chunk (SQLite overhead)
-
-### Scaling Limits (Phase 1)
-
-- **Recommended**: <100K chunks per Knowledge Source
-- **Maximum**: ~1M chunks (SQLite FTS5 limit)
-- **Multiple Sources**: No limit (each source is separate SQLite file)
+Capacity depends on the backend. The default `sqlite_fts` backend keeps one SQLite file per Knowledge Source, so sources are isolated from each other. This guide does not give throughput or size limits, because they were not measured for this release. Load-test with your own content before relying on a source for a large corpus, and consider a vector or external backend if you need semantic search.
 
 ## Next Steps
 
@@ -309,7 +297,7 @@ After successful testing:
 
 1. **Knowledge Source**: `Product Manual`
    - Upload PDF: `product-manual-v2.pdf`
-   - Wait for indexing (status: Ready, ~500 chunks)
+   - Wait for indexing (status: Ready)
 
 2. **Agent**: `Customer Support Bot`
    - Link Knowledge Source: `Product Manual` (Mandatory, Priority: 1)
