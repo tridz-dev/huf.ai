@@ -75,15 +75,16 @@ The lifecycle of a conversation follows the natural arc of an interaction:
 
 ### Session Management
 
-A session ties together the three pieces of identity that make a conversation unique: the **channel** where the interaction happens, the **user** who is interacting, and the **agent** being addressed. The platform combines these into a single Session ID.
+A session ties a conversation to the **channel** where the interaction happens and to an **identity** on that channel. The platform combines these into a single Session ID.
 
 | Component | Description | Example |
 |---|---|---|
-| **Channel** | Where the interaction happens | `chat`, `api`, `trigger` |
-| **User** | Who is interacting | `john@example.com` |
-| **Agent** | Which agent is being used | `customer_support_agent` |
+| **Channel** | Where the interaction happens | `api`, `trigger`, `gateway:<name>` |
+| **Identity** | The caller-supplied `external_id` if there is one, otherwise the logged-in user | `crm-user-4411`, `john@example.com` |
 
-**Session ID format:** `{channel}:{user_id}:{agent_name}` → `chat:john@example.com:customer_support_agent`
+**Session ID format:** `{channel}:{external_id}` when an `external_id` is supplied, otherwise `{channel}:{user}` → `api:john@example.com`
+
+A conversation can also be continued explicitly by passing its `conversation_id`.
 
 ## Conversation Modes
 
@@ -141,6 +142,7 @@ Conversations are stored in **Desk → Huf → Agent Conversation**. This DocTyp
 | **Agent** | Which agent this conversation is with |
 | **Session ID** | Unique session identifier |
 | **Is Active** | Whether conversation is ongoing |
+| **Status** | `Active`, `Hidden`, `Archived`, `Trashed` or `Deleted` |
 | **Total Messages** | Count of messages exchanged |
 | **Creation** | When conversation started |
 | **Modified** | Last activity timestamp |
@@ -335,7 +337,7 @@ To reset an agent's memory, mark the existing conversation as inactive. The next
 3. The old conversation remains in logs for audit
 
 <Callout type="info">
-  You cannot delete conversations because they form an audit trail. You can only deactivate them.
+  What a user may do to their own conversations (hide, archive, trash or delete) is limited by the agent's **Conversation Retention Policy**, and trashed conversations are purged after the agent's **Trash Retention Days**. Deactivating a conversation keeps it for audit.
 </Callout>
 
 ## Conversation Strategies

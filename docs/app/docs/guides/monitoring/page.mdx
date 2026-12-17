@@ -28,7 +28,7 @@ Track agent performance, debug issues, optimize costs, and ensure your agents ar
   <ConfigField label="Response" value="Agent's output" />
   <ConfigField label="Status" value="Success or error" />
   <ConfigField label="Tokens" value="Input and output tokens used" />
-  <ConfigField label="Cost" value="Calculated cost for this run" />
+  <ConfigField label="Cost" value="Calculated cost for this run when a price is known. Check Cost Source and Cost Calculation Status; runs on unpriced models have no cost" />
   <ConfigField label="Tool Calls" value="Tools used and results" />
   <ConfigField label="Duration" value="How long execution took" />
   <ConfigField label="User" value="Who triggered the agent" />
@@ -71,7 +71,7 @@ Track agent performance, debug issues, optimize costs, and ensure your agents ar
 - **Input Tokens:** Prompt + history + tools
 - **Output Tokens:** Agent response
 - **Total Tokens:** Sum of input and output
-- **Cost:** Calculated based on model pricing
+- **Cost:** Calculated from model pricing when a price is known (unpriced runs have no cost)
 
 **Use for:**
 - Cost optimization
@@ -433,7 +433,7 @@ Total Cost = (Input Tokens × Input Price) + (Output Tokens × Output Price)
 ### Agent Not Running
 
 **Check:**
-- Agent status (Active?)
+- Agent is not Disabled
 - Trigger enabled?
 - Permissions correct?
 - Dependencies available?

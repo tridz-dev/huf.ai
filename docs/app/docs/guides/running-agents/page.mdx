@@ -95,45 +95,35 @@ Agents can run in several ways:
 2. Click New
 3. Select your agent
 4. Choose "Schedule" trigger type
-5. Set schedule frequency
-6. Configure prompt template
-7. Enable and save
+5. Set the Scheduled Interval and Interval Count
+6. Make sure the agent's instructions describe the task
+7. Leave Disabled unchecked and save
 
 ### Schedule Options
 
-**Frequencies:**
-- **Hourly:** Every hour
-- **Daily:** Once per day at specified time
-- **Weekly:** Specific day(s) of week
-- **Custom Cron:** Advanced scheduling
+**Intervals:**
+- **Hourly:** Every N hours
+- **Daily:** Every N days
+- **Weekly:** Every N weeks
+- **Monthly:** Every N months
+- **Yearly:** Every N years
 
-**Examples:**
-```
-Daily at 9 AM: "0 9 * * *"
-Every 6 hours: "0 */6 * * *"
-Monday-Friday at 2 PM: "0 14 * * 1-5"
-First day of month: "0 0 1 * *"
-```
+There is no cron expression field. The number N is the **Interval Count**.
 
-### Prompt Templates
+**Example:** an hourly trigger with Interval Count 6 runs every 6 hours.
 
-**Use templates to pass context:**
+### What a Scheduled Run Sends
+
+A scheduled run sends the agent's own prompt (its instructions or linked prompt template). Put the recurring task there, for example:
 
 ```
-Generate daily sales summary for {date}:
+Generate a daily sales summary:
 - Total revenue
 - Order count
 - Top 5 customers
 - Trends vs yesterday
-
-Send report to sales@company.com
 ```
 
-**Dynamic data:**
-- Use `{field_name}` placeholders
-- Access document fields
-- Include date/time variables
-- Reference related data
 
 ### Best Practices
 
@@ -192,29 +182,24 @@ Send report to sales@company.com
 
 **Add filters to limit triggers:**
 
-```json
-{
-  "status": "Open",
-  "priority": "High"
-}
+```python
+doc.status == "Open" and doc.priority == "High"
 ```
 
-Only triggers when both conditions match.
+The **Condition** is a Python expression over `doc`. The trigger only fires when it is true.
 
-### Prompt Templates
+### What a Document Event Trigger Sends
 
-**Access document fields:**
+The agent is told which event fired and receives the document's DocType and name, and fetches fields with its tools. Its own instructions describe the task, for example:
 
 ```
-A new {doctype} has been created: {name}
-Customer: {customer}
-Total: {grand_total}
-
-Please process this document:
+Process the new document:
 1. Validate the data
 2. Assign to appropriate team
 3. Send notifications
 ```
+
+There are no `{field}` placeholders. To pass free text from the document, set **Prompt Field** on the trigger.
 
 ### Best Practices
 
@@ -318,7 +303,7 @@ Please process this document:
 import requests
 
 response = requests.post(
-    "https://yoursite.com/api/method/huf.ai.agent_integration.run_agent_sync",
+    "https://yoursite.com/api/method/huf.ai.agent.integration.run_agent_sync",
     headers={
         "Authorization": f"token {api_key}:{api_secret}",
         "Content-Type": "application/json"
@@ -326,7 +311,7 @@ response = requests.post(
     json={
         "agent_name": "Customer Support Agent",
         "prompt": "What is the status of order SO-001?",
-        "session_id": "api:external_system:12345"
+        "external_id": "external_system:12345"
     }
 )
 ```
@@ -337,28 +322,41 @@ response = requests.post(
 - `agent_name`: Name of agent to run
 - `prompt`: Message to send to agent
 
-**Optional:**
-- `session_id`: Conversation session identifier
-- `context`: Additional context data
-- `stream`: Enable streaming responses
+**Optional (the most useful ones):**
+- `conversation_id`: Continue an existing conversation
+- `external_id`: Caller identity used to build the session, for example your own user id
+- `channel_id`: Channel label for the session (defaults to `api`)
+- `response_format`: JSON Schema for structured output
+- `provider`, `model`: Override the agent's model, if the agent allows overrides
+- `now`: Run inside the request instead of queueing
 
 ### Response Format
 
+Frappe wraps the result in a `message` key. By default runs are **queue-first**: unless you pass `now` or the agent has **Run immediately** enabled, the call returns at once with a queued run:
+
 ```json
 {
-    "response": "Agent's response text",
-    "run_id": "RUN-2024-001",
-    "tokens_used": 150,
-    "cost": 0.0023,
-    "tool_calls": [...]
+    "message": {
+        "success": true,
+        "queued": true,
+        "status": "Queued",
+        "response": null,
+        "agent_run_id": "AR-0001",
+        "conversation_id": "CONV-0001",
+        "session_id": "api:external_system:12345"
+    }
 }
 ```
+
+Poll `huf.ai.agent.integration.get_agent_run_status` with the `agent_run_id` to read the result. When a run executes inside the request (`now` or Run immediately), the reply carries `response` (the model's text), `tool_calls_made`, `structured` (parsed JSON when the output is valid JSON), `agent_run_id`, `conversation_id` and `session_id`.
+
+Calls are rate limited to 20 per 60 seconds per caller (per user for logged-in callers on Frappe v16, per IP for guests).
 
 ### Session Management
 
 **For conversations:**
-- Use consistent `session_id`
-- Format: `{channel}:{user_id}:{identifier}`
+- Send a consistent `external_id` (or the same `conversation_id`)
+- Session format: `{channel}:{external_id}`, or `{channel}:{user}` when no `external_id` is sent
 - Example: `api:external_system:user_12345`
 
 **Benefits:**
@@ -602,7 +600,7 @@ Current implementation:
 ## Troubleshooting
 
 **Agent not running:**
-- Check agent is Active
+- Check the agent is not Disabled
 - Verify trigger is Enabled
 - Check permissions
 - Review error logs
@@ -610,8 +608,8 @@ Current implementation:
 
 **Scheduled runs not firing:**
 - Verify schedule configuration
-- Check cron expression
-- Ensure agent is Active
+- Check the Scheduled Interval and Interval Count
+- Ensure the agent is not Disabled
 - Review scheduler logs
 - Test with manual trigger
 

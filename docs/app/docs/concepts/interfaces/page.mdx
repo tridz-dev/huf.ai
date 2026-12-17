@@ -14,38 +14,39 @@ The table below summarizes the two interfaces, where to reach them, who each is 
 
 | Interface | URL | Designed For | Use Case | Status |
 |-----------|-----|--------------|----------|--------|
-| **Frontend** | `/huf` | End users | Chat, interact with agents, view conversations | **Actively expanding** |
-| **Desk** | `/app` | Administrators | Configure agents, manage providers, monitor all activity | **Complete** |
+| **Frontend** | `/huf` | End users and administrators | Chat with agents, plus pages to manage agents, providers, models, knowledge, flows, gateways, MCP servers and executions | **Public beta** |
+| **Desk** | `/app` | Administrators | The full Frappe admin interface, with every Huf DocType | **Available** |
 
 ## Frontend Interface (`/huf`)
 
-The frontend is the end-user chat experience: a focused place to talk with agents without opening the full Frappe Desk.
+The frontend is a React application for chatting with agents and for managing Huf without opening the full Frappe Desk.
 
 ### What It Is
 
-The **frontend** is a user-focused interface optimized for chatting with agents and viewing agent-related information without entering the Frappe Desk.
+The **frontend** is a purpose-built interface for chatting with agents and viewing agent-related information, with management pages for people who have the right permissions.
 
 **Access**: Navigate to `https://your-site.com/huf`
 
 ### Who It's For
 
-Use the frontend for anyone who needs a simple chat interface without full Desk access. It is especially suited for **end users**, **non-admin users**, and **customer-facing** interactions when permissions are configured correctly.
+Use the frontend for anyone who needs a chat interface without full Desk access, and for administrators who prefer it to Desk for day-to-day agent work. What each person sees depends on their Huf roles and the permissions on each record.
 
 ### Current Capabilities
 
-The frontend already covers core chat needs and will grow quickly. The table below shows what is live today and what is on the near-term roadmap.
+The frontend in `v1.0.0-beta.12` includes these areas (each requires the matching permissions):
 
-| Capability | Status |
+| Area | What it covers |
 |---|---|
-| Real-time chat with agents | Available now |
-| View conversation history | Available now |
-| User-specific sessions | Available now |
-| Agent discovery/browsing | Coming soon |
-| Quick tool invocation | Coming soon |
-| Conversation management | Coming soon |
-| Mobile-optimized views | Coming soon |
-| Shared conversations | Coming soon |
-| User dashboards | Coming soon |
+| Chat | Chat with agents, conversation history, chat projects |
+| Agents | Agent list and agent form, prompts, skills, procedures |
+| Providers and models | AI Providers and AI Models |
+| Knowledge | Knowledge sources and their settings |
+| Flows | Flow list and visual flow canvas |
+| Gateways and integrations | Gateways, integration services and settings, MCP servers |
+| Monitoring | Executions, agent run details, analytics |
+| Settings | General, agent and developer settings, roles, members, network access policies |
+
+This list reflects the frontend's pages; some areas are early and may not expose every field that Desk does.
 
 ### When to Use Frontend
 
@@ -53,11 +54,7 @@ Reach for `/huf` when the goal is a clean, focused chat experience for users who
 
 ### Current Limitations
 
-Because the frontend is **under active development**, it is currently limited to chat interactions, does not expose agent configuration, and does not yet surface every agent feature.
-
-<Callout type="info">
-  **Roadmap**: The frontend is expanding rapidly. We're adding agent browsing, tool shortcuts, conversation management, and more. Check the GitHub repo for the latest updates.
-</Callout>
+The frontend is in public beta. Some forms do not expose every field that the matching Desk form has, so fall back to Desk for anything you cannot find. Check the GitHub repository for the latest status.
 
 ## Desk Interface (`/app`)
 
@@ -92,7 +89,7 @@ Desk work falls into three areas: configuration, monitoring, and management. The
 | User permissions for agents | Manage | Assign access per agent |
 | Agent settings and defaults | Manage | Tune system-wide agent behavior |
 | LiteLLM configuration | Manage | Centralize model routing settings |
-| Tool discovery cache | Manage | Refresh which tools are available |
+| Tool sync | Manage | Refresh which tools are available |
 
 ### When to Use Desk
 
@@ -120,16 +117,15 @@ Use this table to decide which interface fits a given task.
 
 | Feature | Frontend (`/huf`) | Desk (`/app`) |
 |---------|-------------------|---------------|
-| **Chat with agents** | Primary use case | Via Agent Chat |
-| **Create agents** | Not available | Full control |
-| **Configure tools** | Not available | Full control |
-| **View your conversations** | User-specific | All conversations |
-| **Monitor agent runs** | Coming soon | Complete logs |
-| **Manage providers** | Not available | Full control |
-| **Set up triggers** | Not available | Full control |
-| **Mobile optimized** | Coming soon | Desktop-first |
-| **Permissions required** | User/Guest level | System Manager/custom |
-| **User experience** | Clean, focused | Full admin power |
+| **Chat with agents** | Primary chat experience | Via Agent Chat |
+| **Create and edit agents** | Agent form | Full control |
+| **Configure tools** | Tool and MCP pages | Full control |
+| **View conversations** | Your conversations | All conversations (with permission) |
+| **Monitor agent runs** | Executions and analytics | Agent Run records |
+| **Manage providers** | AI Providers and Models pages | Full control |
+| **Set up triggers** | Automations and flows | Agent Trigger and Automation records |
+| **Every DocType field** | Not guaranteed | Yes |
+| **Permissions required** | Huf roles and capabilities | System Manager or custom roles |
 
 ## Typical Workflows
 
@@ -137,37 +133,11 @@ These workflows show how different roles move through Huf from first access to o
 
 ### For End Users
 
-An end user starts at `/huf` on desktop or mobile, selects or discovers an agent to chat with, interacts naturally via chat, views conversation history, and will eventually invoke common tools through shortcuts.
+An end user opens `/huf`, chooses an agent to chat with, interacts through chat, and can review earlier conversations.
 
 ### For Administrators
 
 An administrator opens `/app` and switches to the Huf workspace, creates agents, providers, and models, defines tools and configures triggers, tests agents via Agent Chat in Desk, monitors runs and costs, and iterates based on logs.
-
-## Future Roadmap
-
-Huf's interfaces are evolving. The frontend is gaining end-user features while Desk is gaining deeper operational controls.
-
-### Frontend Expansion
-
-| Feature | What it enables |
-|---|---|
-| **Agent Browser** | Discover and launch agents easily |
-| **Tool Shortcuts** | Quick access to common actions |
-| **Conversation Management** | Archive, search, and export chats |
-| **Mobile App** | Native mobile experience |
-| **Public Agents** | Share agents externally (with permissions) |
-| **Voice Input** | Speak to agents directly |
-| **Rich Media** | Images, files, and structured data in chat |
-
-### Desk Enhancements
-
-| Improvement | What it enables |
-|---|---|
-| Better analytics and dashboards | Deeper operational visibility |
-| Advanced agent debugging tools | Faster troubleshooting |
-| Cost optimization recommendations | Lower spend |
-| A/B testing for agent prompts | Compare prompt versions |
-| Version control for agents | Track and roll back agent changes |
 
 ## Best Practices
 
@@ -175,7 +145,7 @@ Following these practices keeps administration clean, end-user access secure, an
 
 ### For Organizations
 
-Keep administration inside Desk by having **admin users** configure everything there, direct **end users** to `/huf` for clean, focused interactions, use **Frappe's role-based permissions** to enforce access, and **train admins** on Desk while end users only need to learn `/huf`.
+Give **admin users** access to Desk and to the `/huf` management pages, direct **end users** to `/huf` for chat, use **Frappe's role-based permissions and Huf roles** to enforce access, and test with a non-admin user before you roll an agent out.
 
 ### For Developers
 
@@ -187,13 +157,13 @@ Both interfaces respect Frappe's permission system. The table below shows how pe
 
 | Component | Permission behavior |
 |---|---|
-| **Frontend** | Users see only agents they have permission for |
+| **Frontend** | Users see only agents and records they have permission for |
 | **Desk** | Standard Frappe roles (System Manager, custom roles) |
-| **Agents** | Inherit the permissions of the user running them |
-| **Tools** | Execute with the current user's permissions |
+| **Agents** | Run as the calling user for chat and API calls, as the gateway's Run-as user for gateway messages, and as the flow owner for flow webhooks |
+| **Tools** | Execute with the identity the run resolved to, and are further gated by tool roles and capabilities |
 
 <Callout type="warning">
-  **Important**: Agents always run with the permissions of the user who triggered them. An agent cannot access data the user doesn't have permission to see.
+  **Important**: A run executes as one resolved user: the caller for chat and API calls, the gateway's Run-as user for gateway messages, and the flow owner for flow webhooks. Choose those users with the minimum permissions the agent needs.
 </Callout>
 
 ## What's Next?

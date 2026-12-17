@@ -20,7 +20,7 @@ Agents go through distinct stages:
 
 ### Creating Draft Agents
 
-**Best Practice:** Always create agents in Draft state first.
+**Best Practice:** Create agents in a draft state first. An Agent has no status field. Use the **Disabled** checkbox, or a separate copy of the agent, to keep a draft away from production.
 
 **Why:**
 - Test without affecting production
@@ -70,7 +70,7 @@ Agents go through distinct stages:
 
 **To activate:**
 1. Open agent in Desk
-2. Change status from Draft to Active
+2. Uncheck **Disabled** (or point users and triggers at the finished agent)
 3. Save
 
 **Before activating:**
@@ -154,7 +154,7 @@ Agents go through distinct stages:
 
 **How to disable:**
 1. Open agent
-2. Uncheck "Is Active" or change status
+2. Check **Disabled**
 3. Save
 
 **Effects:**
@@ -168,7 +168,7 @@ Agents go through distinct stages:
 
 **To re-enable:**
 1. Open agent
-2. Check "Is Active" or change status to Active
+2. Uncheck **Disabled**
 3. Save
 
 **Before re-enabling:**
@@ -197,8 +197,8 @@ Agents go through distinct stages:
 **Group related agents:**
 - By function: Support, Sales, Operations
 - By department: Marketing, Finance, HR
-- By status: Active, Draft, Archived
-- By model: GPT-4, Claude, GPT-3.5
+- By status: enabled or disabled
+- By model: compare runs across the models your agents use
 
 **Benefits:**
 - Easier to find
@@ -444,7 +444,7 @@ Agents go through distinct stages:
 - Clear cache
 - Restart bench
 - Check agent is saved
-- Verify status is Active
+- Verify the agent is not **Disabled**
 
 **Performance degraded:**
 - Review recent changes
